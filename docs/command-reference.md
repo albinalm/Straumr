@@ -208,6 +208,22 @@ straumr export workspace|ws <Name or ID> <Output folder> [-j|--json]
 
 `--json` emits `{Path}` for the exported archive.
 
+```text
+straumr export request|rq <Name or ID> [-f|--format curl|wget|powershell] [--include-secrets|--no-secrets]
+                          [-o|--output <Path>] [-j|--json] [-w|--workspace <Name or ID>]
+```
+
+Prints the request as a ready-to-run `curl` (default), `wget`, or PowerShell `Invoke-WebRequest` command. Variables
+are resolved into the command; request-backed variables use their cached value and are not fetched. When the request
+uses secrets or has an auth, an interactive terminal asks whether to write their values into the command. Answer no,
+pass `--no-secrets`, or run non-interactively, and `{{secret:name}}` and `{{auth:Name}}` placeholders are exported
+instead. `--include-secrets` skips the question. Auth credentials come from what is already stored. An OAuth 2.0 token
+or custom auth value that is missing or expired is exported as a placeholder, with a warning. The command does not
+fetch tokens.
+
+Warnings go to stderr, so the command on stdout can be piped or redirected. `-o` writes the command to a file instead.
+`--json` emits `{Format, IncludesSecrets, Command, Path, Warnings}` and never asks.
+
 ### `config`
 
 ```text

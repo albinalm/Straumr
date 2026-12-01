@@ -146,6 +146,11 @@ or write the body to a file with `-o <path>` and read it back. `-o` is ignored w
 `--silent` suppresses warnings and error text but *not* the body. `-v` writes request and response metadata to stderr.
 `--response-status` and `--response-headers` print only that and skip the body.
 
+`export request <id> -f curl|wget|powershell --no-secrets` prints the request as a shell command on stdout and
+warnings on stderr. Variables are resolved from their stored or cached values; nothing is fetched. Always pass
+`--no-secrets` or `--include-secrets`, because without either flag an interactive terminal asks first. With
+`--no-secrets`, secret references stay as `{{secret:name}}` and the auth header is exported as `{{auth:Name}}`.
+
 `--fail` returns exit `22` for an HTTP status of 400 or above. `-L/--location` follows redirects. `-k/--insecure`
 skips TLS validation. `-H` and `-P` on `send` apply to that invocation only and do not touch the saved request.
 
@@ -186,7 +191,7 @@ list secret     [{Id, Name, Status}]
 list variable   [{Id, Name, Status}]
 create/copy     workspace {Id, Name, Path} · request {Id, Name, Method, Uri} · auth {Id, Name, Type}
 refresh variable {Id, Name, CachedAt}
-export          {Path}
+export          workspace {Path} · request {Format, IncludesSecrets, Command, Path, Warnings}
 ```
 
 `send --json` inlines `Body` as JSON when the response content type contains `json`, and otherwise as a JSON string.

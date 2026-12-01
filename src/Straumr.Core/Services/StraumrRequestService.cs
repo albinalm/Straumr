@@ -589,7 +589,8 @@ public partial class StraumrRequestService(
         string token = match.Groups["name"].Value.Trim();
         bool isSecret = VariableHelpers.IsSecretName(token);
         string name = isSecret ? VariableHelpers.StripSecretPrefix(token) : token;
-        if (!isSecret && name.Equals(reservedName, StringComparison.OrdinalIgnoreCase))
+        if (!isSecret && name.Equals(reservedName, StringComparison.OrdinalIgnoreCase) ||
+            isSecret && _resolution.Value!.KeepSecretReferences)
         {
             return match.Value;
         }

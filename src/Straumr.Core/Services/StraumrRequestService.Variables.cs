@@ -100,7 +100,7 @@ public partial class StraumrRequestService
             }
             if (!context.AllowFetch)
             {
-                warnings.Add($"Request-backed variable '{variable.Name}' has no valid cached value; dry-run will not fetch it.");
+                warnings.Add($"Request-backed variable '{variable.Name}' has no valid cached value and was not fetched.");
                 return "{{" + variable.Name + "}}";
             }
             string configuration = await VariableFingerprintAsync(workspace, variable, cancellationToken, false);

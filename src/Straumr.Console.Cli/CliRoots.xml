@@ -2,6 +2,8 @@
     <assembly fullname="Straumr.Console.Cli" preserve="all">
         <type fullname="Straumr.Console.Cli.Commands.Variable.VariableRefreshCommand"/>
         <type fullname="Straumr.Console.Cli.Commands.Variable.VariableRefreshCommandSettings"/>
+        <type fullname="Straumr.Console.Cli.Commands.Request.RequestExportCommand"/>
+        <type fullname="Straumr.Console.Cli.Commands.Request.RequestExportCommandSettings"/>
     </assembly>
     <assembly fullname="Spectre.Console.Cli">
         <type fullname="Spectre.Console.Cli.EmptyCommandSettings"/>

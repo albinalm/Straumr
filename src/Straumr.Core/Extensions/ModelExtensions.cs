@@ -149,7 +149,7 @@ public static class ModelExtensions
         return message;
     }
 
-    private static IEnumerable<KeyValuePair<string, string>> ParseSerializedFields(string body)
+    internal static IEnumerable<KeyValuePair<string, string>> ParseSerializedFields(string body)
     {
         if (string.IsNullOrWhiteSpace(body))
         {

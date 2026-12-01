@@ -52,7 +52,7 @@ internal static class CompletionCatalog
             [Use] = [Workspace],
             [Copy] = [Workspace, Request, Auth, Variable, Secret],
             [Import] = [Workspace],
-            [Export] = [Workspace],
+            [Export] = [Workspace, Request],
             [Config] = [WorkspacePath],
             [Autocomplete] = [Install],
             [Send] = [],

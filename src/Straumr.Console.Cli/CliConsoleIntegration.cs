@@ -279,6 +279,9 @@ internal sealed class CliConsoleIntegration : IConsoleIntegration
         {
             export.AddCommand<WorkspaceExportCommand>(CompletionCatalog.Workspace);
             export.AddCommand<WorkspaceExportCommand>(CompletionCatalog.WorkspaceAlias);
+
+            export.AddCommand<RequestExportCommand>(CompletionCatalog.Request);
+            export.AddCommand<RequestExportCommand>(CompletionCatalog.RequestAlias);
         });
 
         config.AddStraumrBranch(_registry, CompletionCatalog.Config, cfg =>

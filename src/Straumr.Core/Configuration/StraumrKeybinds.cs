@@ -73,6 +73,7 @@ public static class StraumrKeybinds
             ["Request.EditJson"] = "Ctrl+e",
             ["Request.Send"] = "s",
             ["Request.Fullscreen"] = "v",
+            ["Request.Export"] = "x",
             ["Auth.New"] = "c",
             ["Auth.Edit"] = "e",
             ["Auth.Copy"] = "y",
