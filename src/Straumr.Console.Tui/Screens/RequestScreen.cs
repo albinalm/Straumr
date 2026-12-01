@@ -1,10 +1,12 @@
 using System.Text.Json;
+using Straumr.Console.Tui.Screens.Components.Editor;
 using Straumr.Console.Tui.Screens.Components.Request;
 using Straumr.Console.Tui.Screens.Components.Shared;
 using Straumr.Core.Configuration;
 using Straumr.Core.Enums;
 using Straumr.Core.Exceptions;
 using Straumr.Core.Extensions;
+using Straumr.Core.Helpers;
 using Straumr.Core.Models;
 using Straumr.Core.Services.Interfaces;
 using XenoAtom.Terminal.UI;
@@ -70,6 +72,7 @@ public sealed class RequestScreen : ITuiScreen
     private List<RequestScreenItemModel> _items = [];
 
     private Guid? _pendingDeleteId;
+    private (Guid Id, RequestExportFormat Format, bool IncludeSecrets)? _pendingExport;
 
     private Func<CancellationToken, Task<TuiCommandResultModel>>? _pendingSave;
     private Guid? _pendingSend;
@@ -128,6 +131,7 @@ public sealed class RequestScreen : ITuiScreen
         _list.AddCommand(WorkspaceCopyFlow.Command("Request.CopyToWorkspace", ShowCopyToWorkspace,
             () => SelectedItem is { IsBroken: false } && _workspace is not null));
         _list.AddCommand(ActionCommand("Delete", ShowDeleteDialog, () => SelectedItem is not null));
+        _list.AddCommand(ActionCommand("Export", ShowExportDialog, () => SelectedItem is { IsBroken: false }));
         foreach (Command command in ControlCommands("Request.EditJson", "Edit JSON",
                      () =>
                      {
@@ -188,6 +192,7 @@ public sealed class RequestScreen : ITuiScreen
             new TuiCommandModel("send", SendRequestAsync) { ArgumentValues = RequestNames },
             new TuiCommandModel("view", ViewResponseAsync) { Aliases = ["response"], ArgumentValues = RequestNames },
             new TuiCommandModel("json", EditJsonAsync) { ArgumentValues = RequestNames },
+            new TuiCommandModel("export", ExportRequestAsync) { ArgumentValues = RequestNames },
             new TuiCommandModel("refresh", RefreshAsync)
         ];
     }
@@ -296,6 +301,11 @@ public sealed class RequestScreen : ITuiScreen
         }
 
         await DeletePendingAsync(cancellationToken);
+        if (_pendingExport is { } export)
+        {
+            _pendingExport = null;
+            await ExportAsync(export.Id, export.Format, export.IncludeSecrets, cancellationToken);
+        }
 
         if (_pendingSave is { } save)
         {
@@ -663,6 +673,18 @@ public sealed class RequestScreen : ITuiScreen
         return TuiCommandResultModel.None;
     }
 
+    private Task<TuiCommandResultModel> ExportRequestAsync(string argument, CancellationToken cancellationToken) =>
+        Task.FromResult(OnSelected(argument, item =>
+        {
+            if (item.Request is not { } request)
+            {
+                return TuiCommandResultModel.Failed($"cannot export {item.Name}: the request cannot be read");
+            }
+
+            ShowExportDialog(item, request);
+            return TuiCommandResultModel.None;
+        }));
+
     private Task<TuiCommandResultModel> EditJsonAsync(string argument, CancellationToken cancellationToken) =>
         Task.FromResult(OnSelected(argument, EditAsJson));
 
@@ -891,6 +913,87 @@ public sealed class RequestScreen : ITuiScreen
             "Delete",
             true,
             () => _pendingDeleteId = item.Id).Show();
+    }
+
+    private void ShowExportDialog()
+    {
+        if (SelectedItem is { Request: { } request } item)
+        {
+            ShowExportDialog(item, request);
+        }
+    }
+
+    private void ShowExportDialog(RequestScreenItemModel item, StraumrRequest request) =>
+        new ChoicePickerDialog("export format", [.. RequestExportHelpers.Formats.Select(RequestExportHelpers.Label)], 0, index =>
+        {
+            RequestExportFormat format = RequestExportHelpers.Formats[index];
+            if (!RequestExportHelpers.ReferencesSecrets(request))
+            {
+                _pendingExport = (item.Id, format, false);
+                return;
+            }
+
+            new ConfirmDialog(
+                "Export request",
+                $"Include secrets in the {RequestExportHelpers.Label(format)} command?",
+                $"{item.Name} uses secrets or auth credentials. Leave them out to export {{{{secret:…}}}} and {{{{auth:…}}}} placeholders instead.",
+                "Include",
+                false,
+                () => _pendingExport = (item.Id, format, true),
+                alternateLabel: "Leave out",
+                alternate: () => _pendingExport = (item.Id, format, false)).Show();
+        }).Show();
+
+    private async Task ExportAsync(Guid id, RequestExportFormat format, bool includeSecrets, CancellationToken cancellationToken)
+    {
+        if (_workspace is not { } workspace)
+        {
+            return;
+        }
+
+        try
+        {
+            StraumrRequest request = await _requests.GetAsync(workspace, id, false, cancellationToken);
+            RequestExportModel export = await _requests.ExportAsync(workspace, request, format, includeSecrets, cancellationToken);
+            if (_list.App?.Terminal.Clipboard.TrySetText(export.Command) == true)
+            {
+                string warning = export.Warnings.Count switch
+                {
+                    0 => string.Empty,
+                    1 => $"; {export.Warnings[0]}",
+                    _ => $"; {export.Warnings[0]} (+{export.Warnings.Count - 1} more)"
+                };
+                Notify($"copied {request.Name} as a {RequestExportHelpers.Label(format)} command{warning}", false);
+                return;
+            }
+
+            if (!_editor.IsConfigured)
+            {
+                Notify("the clipboard is unavailable in this terminal and no default editor is configured; set EDITOR to open the export", true);
+                return;
+            }
+
+            ExternalActionRequested?.Invoke(new TuiExternalActionModel(async token =>
+            {
+                try
+                {
+                    await _editor.ViewAsync(export.Command, RequestExportHelpers.Extension(format), token);
+                    return TuiCommandResultModel.None;
+                }
+                catch (Exception exception) when (IsRecoverable(exception) || exception is ExternalEditorException)
+                {
+                    return TuiCommandResultModel.Failed($"open failed: {exception.Message}");
+                }
+            }, _list));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception) when (IsRecoverable(exception) || exception is InvalidOperationException or NotSupportedException)
+        {
+            Notify($"export failed: {exception.Message}", true);
+        }
     }
 
     private async Task DeletePendingAsync(CancellationToken cancellationToken)

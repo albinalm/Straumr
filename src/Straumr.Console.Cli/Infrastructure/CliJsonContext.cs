@@ -23,6 +23,7 @@ namespace Straumr.Console.Cli.Infrastructure;
 [JsonSerializable(typeof(VariableRefreshResult))]
 [JsonSerializable(typeof(ConfigWorkspacePathResult))]
 [JsonSerializable(typeof(WorkspaceExportResult))]
+[JsonSerializable(typeof(RequestExportResult))]
 [JsonSerializable(typeof(JsonElement))]
 [JsonSerializable(typeof(string))]
 public partial class CliJsonContext : JsonSerializerContext

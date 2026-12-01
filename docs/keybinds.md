@@ -166,6 +166,7 @@ The request preview's **Variables & Secrets** pane uses `ResourceList` navigatio
 | `Request.EditJson` | `Ctrl+e` | · | · | · |
 | `Request.Send` | `s` | · | · | `Ctrl+r` |
 | `Request.Fullscreen` | `v` | · | `F3` | · |
+| `Request.Export` | `x` | · | · | · |
 
 ### Auths
 

@@ -73,7 +73,8 @@ internal sealed class AutocompleteEngine(IServiceProvider services)
             (CompletionCatalog.IsRequestNoun(noun) ||
              CompletionCatalog.IsAuthNoun(noun) ||
              CompletionCatalog.IsSecretNoun(noun) ||
-             CompletionCatalog.IsVariableNoun(noun)) && EntityIdentifierVerbs.Contains(verb);
+             CompletionCatalog.IsVariableNoun(noun)) && EntityIdentifierVerbs.Contains(verb) ||
+            CompletionCatalog.IsRequestNoun(noun) && verb.Equals(CompletionCatalog.Export, StringComparison.OrdinalIgnoreCase);
 
         completions = [];
         return !needsDynamicState;
@@ -107,7 +108,8 @@ internal sealed class AutocompleteEngine(IServiceProvider services)
             return await WorkspaceCompletionsAsync(partial, cancellationToken);
         }
 
-        if (CompletionCatalog.IsRequestNoun(noun) && EntityIdentifierVerbs.Contains(verb))
+        if (CompletionCatalog.IsRequestNoun(noun) &&
+            (EntityIdentifierVerbs.Contains(verb) || verb.Equals(CompletionCatalog.Export, StringComparison.OrdinalIgnoreCase)))
         {
             return await RequestCompletionsAsync(partial, cancellationToken);
         }

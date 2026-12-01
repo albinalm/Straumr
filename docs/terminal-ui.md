@@ -116,11 +116,13 @@ On a screen, against the thing it names — or against the selection, if you nam
 :refresh           re-read from disk
 ```
 
-Requests add `:send` and `:view` (the last response, also `:response`). Workspaces add `:use` (make active, also `:activate`), `:import`, and `:export`. Auths add `:send`, which sends an OAuth or custom auth request and shows the extracted value in the credential pane. Auths that hold a bearer token or basic credentials have no request to send.
+Requests add `:send`, `:view` (the last response, also `:response`), and `:export`. Workspaces add `:use` (make active, also `:activate`), `:import`, and `:export`. Auths add `:send`, which sends an OAuth or custom auth request and shows the extracted value in the credential pane. Auths that hold a bearer token or basic credentials have no request to send.
 
 Use `:reset` to replace `settings.toml` with its factory template after a confirmation. The TUI reloads into quick start so you can choose a theme and keybind preset again. Workspaces and secrets stay in place.
 
 Prefix a command with a screen name to run it from anywhere: `:rq send users` goes to Requests and sends, `:ws use my-api` switches the active workspace without leaving the screen you are on.
+
+**Export** (`x` with the vim preset, or `:export <name>`) turns the selected request into a `curl`, `wget`, or PowerShell command and copies it to the clipboard. Pick the format first. Variables are resolved into the command. If the request uses secrets or has an auth, a dialog asks whether to include their values; **Leave out** exports `{{secret:name}}` and `{{auth:Name}}` placeholders instead. When the terminal has no clipboard, the command opens in `$EDITOR`.
 
 Requests, auths and variables also offer **Copy to workspace**: `Ctrl+y` with vim/emacs, `Shift+F5` with commander, or `Ctrl+Shift+d` with client. Choose another workspace in the selector; `/` filters its names. The copy keeps its name unless that name is already taken, in which case a prompt asks for a new unique name. Cancel either step to leave everything as it was. The source and active workspace stay in place.
 

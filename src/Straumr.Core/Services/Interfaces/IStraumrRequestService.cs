@@ -54,6 +54,13 @@ public interface IStraumrRequestService
         StraumrRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<RequestExportModel> ExportAsync(
+        StraumrWorkspaceEntry workspace,
+        StraumrRequest request,
+        RequestExportFormat format,
+        bool includeSecrets,
+        CancellationToken cancellationToken = default);
+
     Task<StraumrResponse> SendAsync(
         StraumrWorkspaceEntry workspace,
         StraumrRequest request,
