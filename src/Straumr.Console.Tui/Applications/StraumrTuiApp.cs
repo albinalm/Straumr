@@ -107,6 +107,8 @@ public sealed class StraumrTuiApp
                 Reference = reference,
                 FocusTarget = requestScreen.ReferenceFocusTarget
             };
+        requestScreen.LogEntryRequested += (screen, id) =>
+            _pendingNavigation = new TuiPendingNavigationModel(screen, $"select {id}", false, null) { FocusScreen = true };
         SetCommands();
 
         _prompt = new CommandPrompt(_commands.Complete, _submitted.Enqueue);

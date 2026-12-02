@@ -9,4 +9,5 @@ public sealed record ResourceRowModel(
     bool IsBroken = false,
     ResourceTokenModel? LeadingToken = null,
     ResourceTokenModel? TrailingToken = null,
-    bool InFlight = false);
+    bool InFlight = false,
+    ResourceTokenModel? Prefix = null);

@@ -115,6 +115,7 @@ public static class StraumrKeybinds
             ["ResponseBody.Query"] = "/",
             ["Response.Older"] = "[",
             ["Response.Newer"] = "]",
+            ["Response.MarkDiff"] = "D",
             ["JsonTree.ExpandAll"] = "Plus",
             ["JsonTree.CollapseAll"] = "-",
             ["Headers.Copy"] = "y",

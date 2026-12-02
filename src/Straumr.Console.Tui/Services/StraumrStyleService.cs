@@ -61,6 +61,8 @@ internal static class StraumrStyleService
     public static Style CodePunctuation => _set.CodePunctuation;
     public static Style CodePlain => _set.CodePlain;
     public static Style CodeNote => _set.CodeNote;
+    public static Style DiffAdded => _set.DiffAdded;
+    public static Style DiffRemoved => _set.DiffRemoved;
     public static TextBlockStyle CodeKeyText => _set.CodeKeyText;
     public static TextBlockStyle CodePunctuationText => _set.CodePunctuationText;
 

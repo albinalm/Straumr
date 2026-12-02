@@ -16,6 +16,10 @@ internal static class ModernPanelHelpers
 
     private const int CollapsedRows = 2;
 
+    private const int FooterRows = 8;
+
+    private const int FooterMinimumRows = 30;
+
     public static Visual Title(string text) => new TextBlock(text).Style(StraumrStyleService.BrightText);
 
     public static Visual Title(Visual tabs, string? text = null) =>
@@ -81,16 +85,31 @@ internal static class ModernPanelHelpers
         PaneSplits splits,
         Func<bool> hasDetail,
         PanelModel empty,
+        params PanelModel[] detail) =>
+        Screen(zoom, list, null, filter, splits, hasDetail, empty, detail);
+
+    public static Visual Screen(
+        State<ZoomModel> zoom,
+        PanelModel list,
+        PanelModel? listFooter,
+        ResourceFilter filter,
+        PaneSplits splits,
+        Func<bool> hasDetail,
+        PanelModel empty,
         params PanelModel[] detail)
     {
         var listBox = new PanelBox(1, list);
         PanelBox[] details = detail.Select((panel, index) => new PanelBox(index + 2, panel)).ToArray();
+        PanelBox? footerBox = listFooter is null ? null : new PanelBox(details.Length + 2, listFooter);
         var emptyBox = new PanelBox(2, empty);
+        Grid layout = null!;
+
+        bool FooterShown() => footerBox is not null && TerminalViewportHelpers.Rows(layout) >= FooterMinimumRows;
 
         ZoomModel Active()
         {
             ZoomModel value = zoom.Value;
-            bool elsewhere = listBox.Root.HasFocusWithin ||
+            bool elsewhere = listBox.Root.HasFocusWithin || footerBox?.Root.HasFocusWithin == true ||
                              details.Where((_, index) => index != value.Panel).Any(box => box.Root.HasFocusWithin);
             return value.Level == PanelZoomLevel.Normal || value.Panel >= details.Length || elsewhere || !hasDetail()
                 ? ZoomModel.None
@@ -104,20 +123,38 @@ internal static class ModernPanelHelpers
             .HorizontalAlignment(Align.Stretch)
             .VerticalAlignment(Align.Stretch));
 
-        Grid layout = new Grid()
+        Visual listColumn = footerBox is null
+            ? new FlexiblePane(listBox.Root)
+            : new Grid()
+                .Columns(new ColumnDefinition { Width = GridLength.Star() })
+                .Rows(
+                    new RowDefinition { Height = GridLength.Star() },
+                    new RowDefinition().Height(() => FooterShown() ? GridLength.Fixed(FooterRows) : GridLength.Fixed(0)))
+                .Cell(new FlexiblePane(listBox.Root), 0, 0)
+                .Cell(footerBox.Root.IsVisible(FooterShown), 1, 0)
+                .HorizontalAlignment(Align.Stretch)
+                .VerticalAlignment(Align.Stretch);
+
+        layout = new Grid()
             .Columns(
                 new ColumnDefinition().Width(() => Full() ? GridLength.Fixed(0) : splits.Panels.First),
                 new ColumnDefinition().Width(() => Full() ? GridLength.Fixed(0) : GridLength.Fixed(1)),
                 new ColumnDefinition().Width(() => splits.Panels.Second))
             .Rows(new RowDefinition { Height = GridLength.Star() })
-            .Cell(new FlexiblePane(listBox.Root), 0, 0)
+            .Cell(listColumn, 0, 0)
             .Cell(detailColumn, 0, 2)
             .HorizontalAlignment(Align.Stretch)
             .VerticalAlignment(Align.Stretch);
 
+        IReadOnlyList<PanelBox> Panels()
+        {
+            PanelBox[] shown = hasDetail() ? [listBox, .. details] : [listBox, .. details.Select(_ => emptyBox)];
+            return FooterShown() ? [.. shown, footerBox!] : shown;
+        }
+
         filter.AttachCommands(layout);
         AttachResizeCommands(layout, splits, filter, detailColumn);
-        AttachFocusCommands(layout, () => hasDetail() ? [listBox, .. details] : [listBox, emptyBox], () => zoom.Value = ZoomModel.None);
+        AttachFocusCommands(layout, Panels, () => zoom.Value = ZoomModel.None);
         AttachZoomCommand(layout, zoom, details, hasDetail);
         return layout;
     }
