@@ -6,4 +6,6 @@ public readonly record struct TuiCommandCompletionModel(
     int ReplaceLength)
 {
     public static readonly TuiCommandCompletionModel None = new([], 0, 0);
+
+    public IReadOnlyList<string?> Descriptions { get; init; } = [];
 }

@@ -24,6 +24,10 @@ internal sealed class PaneSplit
 
     public int Share { get; private set; }
 
+    public GridLength First => _first.Value;
+
+    public GridLength Second => _second.Value;
+
     public event Action? Changed;
 
     public ColumnDefinition FirstColumn() => Column(_first);

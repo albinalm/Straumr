@@ -175,20 +175,22 @@ public sealed class WorkspaceScreen : ITuiScreen
             new TuiCommandModel("select", SelectWorkspaceAsync)
             {
                 Aliases = ["w"],
-                ArgumentValues = WorkspaceNames
+                ArgumentValues = WorkspaceNames,
+                ArgumentDescriptions = DescribeName
             },
             new TuiCommandModel("use", UseWorkspaceAsync)
             {
                 Aliases = ["activate"],
                 ArgumentValues = UsableWorkspaceNames,
+                ArgumentDescriptions = DescribeName,
                 RunsInPlaceFromOtherScreens = true
             },
             new TuiCommandModel("create", CreateWorkspaceAsync) { Aliases = ["new"] },
-            new TuiCommandModel("edit", EditWorkspaceAsync) { ArgumentValues = WorkspaceNames },
-            new TuiCommandModel("copy", CopyWorkspaceAsync) { ArgumentValues = UsableWorkspaceNames },
-            new TuiCommandModel("delete", DeleteWorkspaceAsync) { ArgumentValues = WorkspaceNames },
+            new TuiCommandModel("edit", EditWorkspaceAsync) { ArgumentValues = WorkspaceNames, ArgumentDescriptions = DescribeName },
+            new TuiCommandModel("copy", CopyWorkspaceAsync) { ArgumentValues = UsableWorkspaceNames, ArgumentDescriptions = DescribeName },
+            new TuiCommandModel("delete", DeleteWorkspaceAsync) { ArgumentValues = WorkspaceNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("import", ImportWorkspaceAsync),
-            new TuiCommandModel("export", ExportWorkspaceAsync) { ArgumentValues = UsableWorkspaceNames },
+            new TuiCommandModel("export", ExportWorkspaceAsync) { ArgumentValues = UsableWorkspaceNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("refresh", RefreshAsync)
         ];
     }
@@ -1173,6 +1175,17 @@ public sealed class WorkspaceScreen : ITuiScreen
                 item.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase) ||
                 item.Id.ToString().StartsWith(name, StringComparison.OrdinalIgnoreCase));
     }
+
+    public IEnumerable<TuiFinderItemModel> FinderItems() =>
+        _items.Select(item => new TuiFinderItemModel(TuiScreen.Workspaces, item.Id, item.Name, Describe(item)));
+
+    private string? DescribeName(string name) =>
+        _items.FirstOrDefault(item => item.Name.Equals(name, StringComparison.Ordinal)) is { } item ? Describe(item) : null;
+
+    private static string Describe(WorkspaceScreenItemModel item) =>
+        item.IsCorrupt
+            ? "cannot be read"
+            : $"{CountFormatting.Label(item.Workspace.Requests.Count, "request")} · {CountFormatting.Label(item.Workspace.Auths.Count, "auth")}";
 
     private IEnumerable<string> WorkspaceNames() => _items.Select(item => item.Name);
 

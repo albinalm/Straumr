@@ -50,6 +50,7 @@ public sealed class RequestScreen : ITuiScreen
     private readonly State<string> _responseSummary = new("Not sent");
     private readonly State<TextBlockStyle?> _responseStatus = new(null);
     private readonly State<string?> _arrival = new(null);
+    private readonly State<ZoomModel> _zoom = new(ZoomModel.None);
     private readonly Dictionary<(Guid Workspace, Guid Request), StraumrResponse> _responses = [];
     private readonly IStraumrSecretService _secrets;
     private readonly ReferencesView _referencesView;
@@ -170,17 +171,17 @@ public sealed class RequestScreen : ITuiScreen
         Root = StraumrStyleService.IsModern ? BuildModernLayout() : BuildClassicLayout();
         PromptCommands =
         [
-            new TuiCommandModel("select", SelectRequestAsync) { Aliases = ["r"], ArgumentValues = RequestNames },
+            new TuiCommandModel("select", SelectRequestAsync) { Aliases = ["r"], ArgumentValues = RequestNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("create", CreateRequestAsync) { Aliases = ["new"] },
-            new TuiCommandModel("edit", EditRequestAsync) { ArgumentValues = RequestNames },
-            new TuiCommandModel("copy", CopyRequestAsync) { ArgumentValues = RequestNames },
+            new TuiCommandModel("edit", EditRequestAsync) { ArgumentValues = RequestNames, ArgumentDescriptions = DescribeName },
+            new TuiCommandModel("copy", CopyRequestAsync) { ArgumentValues = RequestNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("copy-to", (argument, _) => Task.FromResult(OnSelected(argument, CopyToWorkspace)))
-                { ArgumentValues = RequestNames },
-            new TuiCommandModel("delete", DeleteRequestAsync) { ArgumentValues = RequestNames },
-            new TuiCommandModel("send", SendRequestAsync) { ArgumentValues = RequestNames },
-            new TuiCommandModel("view", ViewResponseAsync) { Aliases = ["response"], ArgumentValues = RequestNames },
-            new TuiCommandModel("json", EditJsonAsync) { ArgumentValues = RequestNames },
-            new TuiCommandModel("export", ExportRequestAsync) { ArgumentValues = RequestNames },
+                { ArgumentValues = RequestNames, ArgumentDescriptions = DescribeName },
+            new TuiCommandModel("delete", DeleteRequestAsync) { ArgumentValues = RequestNames, ArgumentDescriptions = DescribeName },
+            new TuiCommandModel("send", SendRequestAsync) { ArgumentValues = RequestNames, ArgumentDescriptions = DescribeName },
+            new TuiCommandModel("view", ViewResponseAsync) { Aliases = ["response"], ArgumentValues = RequestNames, ArgumentDescriptions = DescribeName },
+            new TuiCommandModel("json", EditJsonAsync) { ArgumentValues = RequestNames, ArgumentDescriptions = DescribeName },
+            new TuiCommandModel("export", ExportRequestAsync) { ArgumentValues = RequestNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("refresh", RefreshAsync)
         ];
     }
@@ -463,7 +464,7 @@ public sealed class RequestScreen : ITuiScreen
             .Spacing(1);
         Visual unsent = new HStack(ChromeStatus.DotFor(() => null), ResponseSummary()).Spacing(1);
         Visual listView = ResourceScreenLayoutHelpers.Scrollable(_list);
-        return ModernPanelHelpers.Screen(
+        return ModernPanelHelpers.Screen(_zoom,
             ModernPanelHelpers.List("Requests", ListCount, _filter,
                 () => _loading.Value
                     ? ResourceScreenLayoutHelpers.Message(new HStack(new Spinner(),
@@ -495,6 +496,7 @@ public sealed class RequestScreen : ITuiScreen
 
     private void FocusResponse()
     {
+        _zoom.Value = new ZoomModel(1, PanelZoomLevel.Full);
         Visual target = _responsePreview.FocusTarget;
         target.App?.Focus(target);
     }
@@ -634,6 +636,19 @@ public sealed class RequestScreen : ITuiScreen
             _emptyMessage.Value = _query.Value.Length > 0 ? "No requests match this filter." : "No requests in this workspace.";
         }
     }
+
+    public IEnumerable<TuiFinderItemModel> FinderItems() =>
+        _items.Select(item => new TuiFinderItemModel(TuiScreen.Requests, item.Id, item.Name, Describe(item)));
+
+    private string? DescribeName(string name) =>
+        _items.FirstOrDefault(item => !item.IsBroken && item.Name.Equals(name, StringComparison.Ordinal)) is { } item
+            ? Describe(item)
+            : null;
+
+    private static string? Describe(RequestScreenItemModel item) =>
+        item.Request is { } request
+            ? $"{request.Method.Method} {SecretFormatting.Display(UrlFormatting.Path(request.Uri))}"
+            : null;
 
     private IEnumerable<string> RequestNames() => _items.Where(item => !item.IsBroken).Select(item => item.Name);
 

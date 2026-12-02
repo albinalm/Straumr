@@ -90,23 +90,23 @@ public sealed class VariableScreen : ITuiScreen
 
         PromptCommands =
         [
-            new TuiCommandModel("select", SelectVariableAsync) { Aliases = ["v"], ArgumentValues = VariableNames },
+            new TuiCommandModel("select", SelectVariableAsync) { Aliases = ["v"], ArgumentValues = VariableNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("create", CreateVariableAsync) { Aliases = ["new"] },
             new TuiCommandModel("edit", (argument, _) => Task.FromResult(OnSelected(argument,
-                item => item.IsBroken ? EditAsJson(item) : OpenEditorFor(item, false)))) { ArgumentValues = VariableNames },
+                item => item.IsBroken ? EditAsJson(item) : OpenEditorFor(item, false)))) { ArgumentValues = VariableNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("copy", (argument, _) => Task.FromResult(OnSelected(argument,
                 item => item.IsBroken ? TuiCommandResultModel.Failed($"cannot copy {item.Name}: the variable cannot be read")
-                    : OpenEditorFor(item, true)))) { ArgumentValues = VariableNames },
+                    : OpenEditorFor(item, true)))) { ArgumentValues = VariableNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("copy-to", (argument, _) => Task.FromResult(OnSelected(argument, CopyToWorkspace)))
-                { ArgumentValues = VariableNames },
+                { ArgumentValues = VariableNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("delete", (argument, _) => Task.FromResult(OnSelected(argument, _ =>
             {
                 ShowDeleteDialog();
                 return TuiCommandResultModel.None;
-            }))) { ArgumentValues = VariableNames },
+            }))) { ArgumentValues = VariableNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("json", (argument, _) => Task.FromResult(OnSelected(argument, EditAsJson)))
-                { ArgumentValues = VariableNames },
-            new TuiCommandModel("fetch", (argument, _) => Task.FromResult(QueueFetch(argument))) { ArgumentValues = VariableNames },
+                { ArgumentValues = VariableNames, ArgumentDescriptions = DescribeName },
+            new TuiCommandModel("fetch", (argument, _) => Task.FromResult(QueueFetch(argument))) { ArgumentValues = VariableNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("refresh", RefreshAsync)
         ];
     }
@@ -401,6 +401,17 @@ public sealed class VariableScreen : ITuiScreen
                 : $"No variables in this workspace. Press {TuiKeybindHelpers.Hint("Variable.New")} to create one.";
         }
     }
+
+    public IEnumerable<TuiFinderItemModel> FinderItems() =>
+        _items.Select(item => new TuiFinderItemModel(TuiScreen.Variables, item.Id, item.Name, Describe(item)));
+
+    private string? DescribeName(string name) =>
+        _items.FirstOrDefault(item => !item.IsBroken && item.Name.Equals(name, StringComparison.Ordinal)) is { } item
+            ? Describe(item)
+            : null;
+
+    private static string? Describe(VariableScreenItemModel item) =>
+        item.Variable is { } variable ? variable.Source is null ? variable.Value : "fetched" : null;
 
     private IEnumerable<string> VariableNames() => _items.Where(item => !item.IsBroken).Select(item => item.Name);
 

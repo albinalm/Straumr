@@ -22,6 +22,8 @@ All presets use the same navigation rules:
 - **Up and down** moves through whatever is in front of you: list rows, headers, and the fields of an editor alike. Vim uses `j`/`k`, Emacs uses `Ctrl+n`/`Ctrl+p`, and commander and client use `Down`/`Up`. Arrow keys work in every preset. At the end of a list inside an editor, the same key carries on to the next field.
 - **Left and right** moves between panes on a screen: the list, the request, its response. Vim uses `h`/`l`, Emacs uses `Ctrl+b`/`Ctrl+f`, and the arrow keys work in every preset.
 - **Panel numbers** (v2 layout) jump straight to a panel: the number in its border, `[1]` to `[4]`. Vim uses `1`–`4`, and the other presets use `Alt+1`–`Alt+4`. While you type in a filter or the prompt, digits stay text.
+- **Find, keys and workspaces** work in both layouts. `Straumr.Find` searches every request, auth, variable, secret and workspace by name or URL, and opens the one you pick. `Straumr.Shortcuts` lists every key the focused pane and the app answer to; `Enter` runs the selected one. `Straumr.SwitchWorkspace` picks the active workspace.
+- **Zoom** (v2 layout) grows the focused detail panel: once to three quarters of the column, again to the whole screen, a third time back.
 - **`Tab` and `Shift+Tab`** switch tabs — **Body**, **Headers**, **Params** — in whichever pane or editor has focus. `Ctrl+PageDown` and `Ctrl+PageUp` do the same.
 - **`Enter`** edits. Landing on a field only selects it. `Enter` opens a popup for that one value; a list such as the headers opens a popup for its row; a body opens your `$EDITOR`; a switch flips.
 - **Inside a popup** — an edit box, a pick list, a confirmation — `Tab` moves forward through everything in it, fields and buttons alike, and `Shift+Tab` moves back. In a pick list they move through the options. `Enter` selects what has focus, and `Escape` closes the popup.
@@ -88,6 +90,9 @@ Terminals differ in what they can deliver. `Ctrl+Shift+<letter>`, and some `Alt`
 | `Straumr.FocusPanel2` | `2` | `Alt+2` | `Alt+2` | `Alt+2` |
 | `Straumr.FocusPanel3` | `3` | `Alt+3` | `Alt+3` | `Alt+3` |
 | `Straumr.FocusPanel4` | `4` | `Alt+4` | `Alt+4` | `Alt+4` |
+| `Straumr.Zoom` | `z` | `Alt+z` | `Shift+F3` | `Alt+z` |
+| `Straumr.Find` | `f` | `Alt+g` | `Alt+F7` | `Ctrl+k` |
+| `Straumr.SwitchWorkspace` | `w` | `Alt+o` | `Alt+F1` | `Alt+w` |
 | `Straumr.NextField` | `Tab` | · | · | · |
 | `Straumr.PreviousField` | `Shift+Tab` | · | · | · |
 

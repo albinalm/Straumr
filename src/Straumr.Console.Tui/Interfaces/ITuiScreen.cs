@@ -9,6 +9,7 @@ public interface ITuiScreen
     Visual FocusTarget { get; }
     string? ActiveWorkspaceName { get; }
     IReadOnlyList<TuiCommandModel> PromptCommands { get; }
+    IEnumerable<TuiFinderItemModel> FinderItems();
     event Action<TuiCommandResultModel>? NotificationRequested;
     event Action<TuiExternalActionModel>? ExternalActionRequested;
 

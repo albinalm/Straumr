@@ -75,7 +75,7 @@ public sealed class TuiCommandSetModel
         }
 
         int start = Math.Min(argumentStart, position);
-        return Match(command.ArgumentValues(), text[start..position], start);
+        return Match(command.ArgumentValues(), text[start..position], start, command.ArgumentDescriptions);
     }
 
     private List<TuiCommandModel> Resolve(string name)
@@ -88,18 +88,27 @@ public sealed class TuiCommandSetModel
                 command.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase));
     }
 
-    public static TuiCommandCompletionModel Match(IEnumerable<string> values, string typed, int start)
+    public static TuiCommandCompletionModel Match(
+        IEnumerable<string> values,
+        string typed,
+        int start,
+        Func<string, string?>? describe = null)
     {
         string match = UnquotePartial(typed);
-        string[] candidates = values
-            .Where(value => value.StartsWith(match, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
-            .Select(QuoteIfNeeded)
+        string[] ranked = values
+            .Select(value => (Value: value, Rank: FuzzyMatchHelpers.Rank(value, match)))
+            .Where(entry => entry.Rank != FuzzyMatchHelpers.NoMatch)
+            .OrderBy(entry => entry.Rank)
+            .ThenBy(entry => entry.Value, StringComparer.OrdinalIgnoreCase)
+            .Select(entry => entry.Value)
             .ToArray();
 
-        return candidates.Length == 0
+        return ranked.Length == 0
             ? TuiCommandCompletionModel.None
-            : new TuiCommandCompletionModel(candidates, start, typed.Length);
+            : new TuiCommandCompletionModel(ranked.Select(QuoteIfNeeded).ToArray(), start, typed.Length)
+            {
+                Descriptions = describe is null ? [] : ranked.Select(describe).ToArray()
+            };
     }
 
     private static string QuoteIfNeeded(string value) =>

@@ -131,15 +131,15 @@ public sealed class AuthScreen : ITuiScreen
 
         PromptCommands =
         [
-            new TuiCommandModel("select", SelectAuthAsync) { Aliases = ["a"], ArgumentValues = AuthNames },
+            new TuiCommandModel("select", SelectAuthAsync) { Aliases = ["a"], ArgumentValues = AuthNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("create", CreateAuthAsync) { Aliases = ["new"] },
-            new TuiCommandModel("edit", EditAuthAsync) { ArgumentValues = AuthNames },
-            new TuiCommandModel("copy", CopyAuthAsync) { ArgumentValues = AuthNames },
+            new TuiCommandModel("edit", EditAuthAsync) { ArgumentValues = AuthNames, ArgumentDescriptions = DescribeName },
+            new TuiCommandModel("copy", CopyAuthAsync) { ArgumentValues = AuthNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("copy-to", (argument, _) => Task.FromResult(OnSelected(argument, CopyToWorkspace)))
-                { ArgumentValues = AuthNames },
-            new TuiCommandModel("delete", DeleteAuthAsync) { ArgumentValues = AuthNames },
-            new TuiCommandModel("send", SendAuthAsync) { ArgumentValues = AuthNames },
-            new TuiCommandModel("json", EditJsonAsync) { ArgumentValues = AuthNames },
+                { ArgumentValues = AuthNames, ArgumentDescriptions = DescribeName },
+            new TuiCommandModel("delete", DeleteAuthAsync) { ArgumentValues = AuthNames, ArgumentDescriptions = DescribeName },
+            new TuiCommandModel("send", SendAuthAsync) { ArgumentValues = AuthNames, ArgumentDescriptions = DescribeName },
+            new TuiCommandModel("json", EditJsonAsync) { ArgumentValues = AuthNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("refresh", RefreshAsync)
         ];
     }
@@ -651,6 +651,17 @@ public sealed class AuthScreen : ITuiScreen
                 : $"No auths in this workspace. Press {TuiKeybindHelpers.Hint("Auth.New")} to create one.";
         }
     }
+
+    public IEnumerable<TuiFinderItemModel> FinderItems() =>
+        _items.Select(item => new TuiFinderItemModel(TuiScreen.Auths, item.Id, item.Name, Describe(item)));
+
+    private string? DescribeName(string name) =>
+        _items.FirstOrDefault(item => !item.IsBroken && item.Name.Equals(name, StringComparison.Ordinal)) is { } item
+            ? Describe(item)
+            : null;
+
+    private static string? Describe(AuthScreenItemModel item) =>
+        item.Auth is { } auth ? AuthFormatting.TypeName(auth.Config) : null;
 
     private IEnumerable<string> AuthNames() => _items.Where(item => !item.IsBroken).Select(item => item.Name);
 

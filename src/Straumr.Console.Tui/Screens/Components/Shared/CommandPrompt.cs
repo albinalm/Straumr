@@ -11,6 +11,12 @@ public sealed class CommandPrompt
 
     private const string CloseGlyph = "✕";
 
+    private const string SelectedGlyph = "▌";
+
+    private const int MaxRows = 8;
+
+    private const int PromptWidth = 2;
+
     private readonly Func<string, int, TuiCommandCompletionModel> _complete;
     private readonly CommandPromptInput _editor;
     private readonly State<bool> _isOpen = new(false);
@@ -21,6 +27,7 @@ public sealed class CommandPrompt
     private string _appliedText = string.Empty;
     private int _candidateStart;
     private string[] _candidates = [];
+    private string?[] _descriptions = [];
     private Visual? _focusBeforeOpen;
 
     public CommandPrompt(Func<string, int, TuiCommandCompletionModel> complete, Action<string> submit)
@@ -49,7 +56,8 @@ public sealed class CommandPrompt
         close.SetStyle(StraumrStyleService.PrimaryButton);
         close.Click(Close);
 
-        _row = new CommandPromptRow(_editor, close) { IsVisible = false };
+        Visual completions = new ComputedVisual(BuildCompletions).HorizontalAlignment(Align.Stretch);
+        _row = new CommandPromptRow(_editor, close, completions) { IsVisible = false };
     }
 
     private static PromptEditorConfig Config => PromptEditorConfig.Default with
@@ -107,6 +115,7 @@ public sealed class CommandPrompt
         _row.IsVisible = false;
         _editor.PendingEcho = null;
         _candidates = [];
+        _descriptions = [];
         _editor.Text = string.Empty;
 
         TerminalApp? app = _editor.App;
@@ -154,10 +163,12 @@ public sealed class CommandPrompt
         if (completion.Candidates.Count == 0)
         {
             _candidates = [];
+            _descriptions = [];
             return new PromptEditorCompletion(false, [], 0, 0, 0, string.Empty);
         }
 
         _candidates = [.. completion.Candidates];
+        _descriptions = [.. completion.Descriptions];
         _candidateStart = completion.ReplaceStart;
         return Apply(text, 0, completion.ReplaceLength);
     }
@@ -179,5 +190,59 @@ public sealed class CommandPrompt
             replaceLength,
             index,
             string.Empty);
+    }
+
+    private Visual BuildCompletions()
+    {
+        string text = _editor.Text ?? string.Empty;
+        int caret = _editor.CaretIndex;
+        if (!_isOpen.Value || text.Trim().Length == 0)
+        {
+            return new VStack();
+        }
+
+        bool cycling = _candidates.Length > 1 && text == _appliedText && caret == _appliedCaret;
+        TuiCommandCompletionModel completion = cycling
+            ? new TuiCommandCompletionModel(_candidates, _candidateStart, 0) { Descriptions = _descriptions }
+            : _complete(text, caret);
+        IReadOnlyList<string> names = completion.Candidates;
+        if (names.Count < 2)
+        {
+            return new VStack();
+        }
+
+        int selected = cycling ? _applied : 0;
+        bool counted = names.Count > MaxRows;
+        int rows = counted ? MaxRows - 1 : names.Count;
+        int offset = Math.Clamp(selected - rows + 1, 0, names.Count - rows);
+        Grid list = new Grid()
+            .Columns(
+                new ColumnDefinition { Width = GridLength.Fixed(completion.ReplaceStart) },
+                new ColumnDefinition { Width = GridLength.Fixed(PromptWidth) },
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = GridLength.Star() })
+            .Rows(Enumerable.Range(0, rows + (counted ? 1 : 0)).Select(_ => new RowDefinition { Height = GridLength.Auto }).ToArray())
+            .HorizontalAlignment(Align.Stretch);
+        for (int row = 0; row < rows; row++)
+        {
+            int index = offset + row;
+            bool current = index == selected;
+            list.Cell(new TextBlock(current ? SelectedGlyph : string.Empty).Style(StraumrStyleService.AccentText), row, 1);
+            list.Cell(new TextBlock(names[index])
+                .Style(current ? StraumrStyleService.SelectedText(StraumrStyleService.BrightText) : StraumrStyleService.PrimaryText)
+                .Trimming(TextTrimming.EndEllipsis), row, 2);
+            string? description = index < completion.Descriptions.Count ? completion.Descriptions[index] : null;
+            list.Cell(new TextBlock(description ?? string.Empty)
+            {
+                Margin = new Thickness(PromptWidth, 0, 0, 0)
+            }.Style(StraumrStyleService.MutedText).Trimming(TextTrimming.EndEllipsis), row, 3);
+        }
+
+        if (counted)
+        {
+            list.Cell(new TextBlock($"{selected + 1}/{names.Count}").Style(StraumrStyleService.MutedText), rows, 2);
+        }
+
+        return list;
     }
 }
