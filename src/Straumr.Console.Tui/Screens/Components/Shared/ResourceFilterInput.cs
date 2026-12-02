@@ -30,6 +30,8 @@ internal sealed class ResourceFilterInput : PromptEditor
         App?.Focus(this);
     }
 
+    public void Deactivate() => Focusable = false;
+
     protected override void OnTextInput(TextInputEventArgs e)
     {
         bool isEcho = PendingEcho is { } echo && e.Text == echo.ToString();

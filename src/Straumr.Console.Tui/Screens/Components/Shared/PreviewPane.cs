@@ -37,8 +37,8 @@ internal sealed class PreviewPane
             var scroller = new ScrollableContent(
                 new ComputedVisual(() => Lines(text.Value, highlighter.Value, wrap)), !tabsOnRule);
             _scrollers[page] = scroller;
-            _views[page] = scroller;
-            _focus[page] = () => scroller;
+            _views[page] = pages[page].Wrap is { } wrapper ? wrapper(scroller) : scroller;
+            _focus[page] = pages[page].FocusTarget ?? (() => scroller);
         }
 
         _paged = new PagedPane(!tabsInBorder,
@@ -73,7 +73,7 @@ internal sealed class PreviewPane
 
     public Visual FocusTarget => _focus[Math.Clamp(SelectedPage, 0, _focus.Length - 1)]();
 
-    private int SelectedPage => _paged.SelectedPage;
+    public int SelectedPage => _paged.SelectedPage;
 
     public static PreviewPane OnRule(bool wrap, params PreviewPanePageModel[] pages) => new(wrap, true, false, pages);
 
@@ -81,7 +81,7 @@ internal sealed class PreviewPane
 
     public void Select(int index) => _paged.Select(index);
 
-    public Visual Page(int index) => _views[index];
+    public Visual Page(int index) => _scrollers[index] ?? _views[index];
 
     private static Visual Lines(string text, Func<string, StyledRun[]>? highlight, bool wrap) =>
         new VStack(text.Replace("\r", string.Empty).Split('\n')
