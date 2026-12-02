@@ -80,20 +80,20 @@ public sealed class SecretScreen : ITuiScreen
 
         PromptCommands =
         [
-            new TuiCommandModel("select", SelectSecretAsync) { Aliases = ["s"], ArgumentValues = SecretNames },
+            new TuiCommandModel("select", SelectSecretAsync) { Aliases = ["s"], ArgumentValues = SecretNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("create", CreateSecretAsync) { Aliases = ["new"] },
             new TuiCommandModel("edit", (argument, _) => Task.FromResult(OnSelected(argument,
-                item => item.IsBroken ? EditAsJson(item) : OpenEditorFor(item, false)))) { ArgumentValues = SecretNames },
+                item => item.IsBroken ? EditAsJson(item) : OpenEditorFor(item, false)))) { ArgumentValues = SecretNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("copy", (argument, _) => Task.FromResult(OnSelected(argument,
                 item => item.IsBroken ? TuiCommandResultModel.Failed($"cannot copy {item.Name}: the secret cannot be read")
-                    : OpenEditorFor(item, true)))) { ArgumentValues = SecretNames },
+                    : OpenEditorFor(item, true)))) { ArgumentValues = SecretNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("delete", (argument, _) => Task.FromResult(OnSelected(argument, _ =>
             {
                 ShowDeleteDialog();
                 return TuiCommandResultModel.None;
-            }))) { ArgumentValues = SecretNames },
+            }))) { ArgumentValues = SecretNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("json", (argument, _) => Task.FromResult(OnSelected(argument, EditAsJson)))
-                { ArgumentValues = SecretNames },
+                { ArgumentValues = SecretNames, ArgumentDescriptions = DescribeName },
             new TuiCommandModel("refresh", RefreshAsync)
         ];
     }
@@ -364,6 +364,16 @@ public sealed class SecretScreen : ITuiScreen
                 ? "No secrets match this filter." : $"No global secrets. Press {TuiKeybindHelpers.Hint("Secret.New")} to create one.";
         }
     }
+
+    public IEnumerable<TuiFinderItemModel> FinderItems() =>
+        _items.Select(item => new TuiFinderItemModel(TuiScreen.Secrets, item.Id, item.Name, Describe(item)));
+
+    private string? DescribeName(string name) =>
+        _items.FirstOrDefault(item => !item.IsBroken && item.Name.Equals(name, StringComparison.Ordinal)) is { } item
+            ? Describe(item)
+            : null;
+
+    private static string? Describe(SecretScreenItemModel item) => null;
 
     private IEnumerable<string> SecretNames() => _items.Where(item => !item.IsBroken).Select(item => item.Name);
 

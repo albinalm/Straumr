@@ -30,6 +30,14 @@ Nothing is hidden by which header it is — `Authorization` reads like any other
 
 The bottom of the screen always shows the keys that do something right now, for whatever has focus. It is the fastest way to learn your own keybindings; the full list is in [keybinds.md](keybinds.md).
 
+Three popups work on every screen, in both layouts. The keys named here are the vim preset's; [keybinds.md](keybinds.md) has the others.
+
+- **Find** (`f`) searches every request, auth, variable, secret and workspace by name, then by URL, and jumps to the one you pick with its list focused. A short tag in front says which kind each row is: `rq`, `au`, `vr`, `sc`, `ws`.
+- **Keys** (`?`) lists every key the focused pane and the app answer to, including the alternates the bottom line leaves out. Type to filter; `Enter` runs the selected one as if you had pressed it.
+- **Switch workspace** (`w`) picks the active workspace, the same as `:ws use <name>`, and reloads the screen you are on.
+
+When `:` has more than one completion, the candidates show in a list above the prompt, with a short description beside each: a request's method and path, an auth's type, a variable's value. Matching is fuzzy, closest first, and `Tab` inserts them in the order the list shows.
+
 ## Two layouts
 
 The terminal UI has two layouts, and the theme picks one.
@@ -44,7 +52,8 @@ The terminal UI has two layouts, and the theme picks one.
 - **Status line.** At the bottom: `workspace › screen`, then every key for whatever has focus, over as many lines as it needs. Messages take the keys' place for a few seconds, with a green or red dot.
 - **Command prompt.** `:` opens it on the status line, in place of the keys.
 - **Status dots.** Each request in the list carries a coloured dot and the status code of its last response: green for 2xx, violet for 3xx, amber for 4xx, red for 5xx or a failed send. The response panel's border has the same dot.
-- **Sending in place.** A send fills the response panel; nothing opens over the screen and focus stays where it was. While the request is in flight its list row and the response panel's border show a braille spinner and the seconds counting up, and `Escape` cancels it. When it lands, the border reads `● 200 OK · 142 ms · 3.1 KB` and the dot pulses once. `v` and `:view` move focus to the response.
+- **Sending in place.** A send fills the response panel; nothing opens over the screen and focus stays where it was. While the request is in flight its list row and the response panel's border show a braille spinner and the seconds counting up, and `Escape` cancels it. When it lands, the border reads `● 200 OK · 142 ms · 3.1 KB` and the dot pulses once. `v` and `:view` zoom the response to the whole screen.
+- **Zoom.** `z` on a detail panel gives it three quarters of the column, a second `z` the whole screen with the other boxes folded to their titles, and a third `z` puts it back. Moving to another panel ends the zoom.
 - **Frames.** Dialogs, dropdowns and menus have rounded corners.
 
 **v1** is the classic layout: a framed window, `{straumr}` and the active workspace in the header, filled section chips, and every key listed along the bottom.

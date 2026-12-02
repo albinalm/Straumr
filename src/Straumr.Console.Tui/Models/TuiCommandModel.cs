@@ -8,6 +8,8 @@ public sealed record TuiCommandModel(
 
     public Func<IEnumerable<string>>? ArgumentValues { get; init; }
 
+    public Func<string, string?>? ArgumentDescriptions { get; init; }
+
     public Func<string, int, TuiCommandCompletionModel>? CompleteArgument { get; init; }
 
     public bool RunsInPlaceFromOtherScreens { get; init; }

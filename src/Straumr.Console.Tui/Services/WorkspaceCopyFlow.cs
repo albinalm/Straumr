@@ -54,7 +54,7 @@ internal sealed class WorkspaceCopyFlow(IStraumrWorkspaceService workspaces, Act
             notify(TuiCommandResultModel.Failed("Create another workspace before copying to it."));
             return;
         }
-        new WorkspacePickerDialog(name, destinations, selected).Show();
+        WorkspacePickerDialog.CopyTo(name, destinations, selected).Show();
     }
     private async Task CopyAsync(StraumrWorkspace destination, string name,
         Func<StraumrWorkspaceEntry, string, CancellationToken, Task> copy, CancellationToken cancellationToken)

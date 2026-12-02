@@ -1,5 +1,7 @@
 using Straumr.Console.Tui.Screens.Components.Shared;
+using Straumr.Console.Tui.Screens.Components.Workspace;
 using Straumr.Core.Configuration;
+using Straumr.Core.Models;
 using Straumr.Core.Services.Interfaces;
 using Tomlyn;
 using XenoAtom.Terminal;
@@ -18,6 +20,7 @@ public sealed class StraumrTuiApp
     private const string OpenPromptCommandId = "Straumr.OpenCommandPrompt";
     private const string PreviousPaneCommandId = "Straumr.PreviousPane";
     private const string NextPaneCommandId = "Straumr.NextPane";
+    private const string SwitchWorkspaceCommandId = "Straumr.SwitchWorkspace";
 
     private static readonly TimeSpan MessageLifetime = TimeSpan.FromSeconds(5);
 
@@ -44,6 +47,8 @@ public sealed class StraumrTuiApp
     private readonly Dictionary<TuiScreen, ITuiScreen> _screens;
 
     private readonly IStraumrSettingsService _settingsService;
+    private readonly IStraumrStateService _stateService;
+    private readonly IStraumrWorkspaceService _workspaceService;
     private readonly Queue<string> _submitted = new();
     private readonly ThemeSelectionService _themeSelection;
     private TerminalApp? _app;
@@ -56,6 +61,7 @@ public sealed class StraumrTuiApp
     private TuiExternalActionModel? _pendingExternalAction;
     private TuiPendingNavigationModel? _pendingNavigation;
     private bool _resetRequested;
+    private bool _switchRequested;
     private ITuiScreen _screen;
     private bool _transientOpened;
     private bool _workspaceContextLoaded;
@@ -68,12 +74,15 @@ public sealed class StraumrTuiApp
         SecretScreen secretScreen,
         IStraumrStateService stateService,
         IStraumrSettingsService settingsService,
+        IStraumrWorkspaceService workspaceService,
         ThemeSelectionService themeSelection,
         ExternalEditorService editor,
         QuickStartService quickStart)
     {
         _quickStart = quickStart;
         _settingsService = settingsService;
+        _stateService = stateService;
+        _workspaceService = workspaceService;
         _themeSelection = themeSelection;
         _editor = editor;
         _screens = new ITuiScreen[] { workspaceScreen, requestScreen, authScreen, variableScreen, secretScreen }
@@ -248,6 +257,12 @@ public sealed class StraumrTuiApp
             return;
         }
 
+        if (_switchRequested)
+        {
+            _switchRequested = false;
+            await OpenWorkspaceSwitchAsync(token);
+        }
+
         if (_resetRequested)
         {
             _resetRequested = false;
@@ -339,6 +354,12 @@ public sealed class StraumrTuiApp
         {
             _navigationFocus = pending.FocusTarget;
         }
+
+        if (pending.FocusScreen)
+        {
+            _focusAfterNavigation = true;
+        }
+
         if (pending.Command.Length == 0 && pending.Reference is null)
         {
             return;
@@ -777,6 +798,9 @@ public sealed class StraumrTuiApp
         }
 
         app.AddGlobalCommand(BuildInterruptCommand());
+        app.AddGlobalCommand(BuildSurfaceCommand(KeysPopup.CommandId, "Keys", () => ShowKeys(app)));
+        app.AddGlobalCommand(BuildSurfaceCommand(FinderDialog.CommandId, "Find", ShowFinder));
+        app.AddGlobalCommand(BuildSurfaceCommand(SwitchWorkspaceCommandId, "Workspace", () => _switchRequested = true));
 
         if (_focusOnAttach is not { } focusTarget)
         {
@@ -840,6 +864,59 @@ public sealed class StraumrTuiApp
             ConsumesGestureWhenUnavailable = false,
             Execute = _ => OpenPrompt()
         };
+
+    private Command BuildSurfaceCommand(string id, string label, Action execute) =>
+        new()
+        {
+            Id = id,
+            LabelMarkup = label,
+            Gesture = TuiKeybindHelpers.Get(id),
+            Importance = CommandImportance.Secondary,
+            Presentation = StraumrStyleService.IsModern ? CommandPresentation.CommandBar : CommandPresentation.None,
+            CanExecute = _ => !_quickStart.Active && !_prompt.IsOpen && !IsModalOpen && !IsTyping,
+            IsVisible = _ => !_quickStart.Active && !IsModalOpen && !IsTyping,
+            ConsumesGestureWhenUnavailable = false,
+            Execute = _ => execute()
+        };
+
+    private void ShowKeys(TerminalApp app)
+    {
+        if (app.FocusedElement is { } focus)
+        {
+            KeysPopup.Create(app, focus).Show();
+        }
+    }
+
+    private void ShowFinder() =>
+        FinderDialog.Create(_screens.Values.SelectMany(screen => screen.FinderItems()).ToList(),
+            item => _pendingNavigation = new TuiPendingNavigationModel(item.Screen, $"select {item.Id}", false, null)
+            {
+                FocusScreen = true
+            }).Show();
+
+    private async Task OpenWorkspaceSwitchAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<StraumrWorkspace> workspaces;
+        try
+        {
+            workspaces = await _workspaceService.ListAsync(cancellationToken);
+        }
+        catch (Exception exception) when (RequestScreen.IsRecoverable(exception))
+        {
+            Notify(TuiCommandResultModel.Failed($"workspaces could not load: {FirstLine(exception.Message)}"));
+            return;
+        }
+
+        if (workspaces.Count == 0)
+        {
+            Notify(TuiCommandResultModel.Failed("Create a workspace first."));
+            return;
+        }
+
+        WorkspacePickerDialog.Use(workspaces.OrderBy(workspace => workspace.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+            _stateService.State.CurrentWorkspace?.Id,
+            workspace => _ = QueueNavigation(TuiScreen.Workspaces, $"use {workspace.Id}")).Show();
+    }
 
     private bool IsModalShown(TerminalApp app) =>
         app.Root.EnumerateVisualsDepthFirst().Any(visual =>

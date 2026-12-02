@@ -10,4 +10,5 @@ internal readonly record struct TuiPendingNavigationModel(
 {
     public ReferenceModel? Reference { get; init; }
     public Visual? FocusTarget { get; init; }
+    public bool FocusScreen { get; init; }
 }
