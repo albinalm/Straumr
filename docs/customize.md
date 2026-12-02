@@ -19,6 +19,7 @@ Nothing in it is required. A setting you leave out takes its default.
 | `response.highlight` | `true` | Colour bodies by token — JSON, XML, HTML, YAML, and form-urlencoded, in both the response and request panes. |
 | `response.highlight-limit` | `256` | KiB. A body larger than this arrives uncoloured. |
 | `response.store-limit` | `1024` | KiB. The largest response body kept with the request. `0` keeps none. |
+| `response.history` | `20` | How many sent responses each request remembers, newest first, in `~/.straumr/responses/`. Never written into the workspace. `0` keeps no history. |
 
 A leading `~` and environment variables are expanded in both paths.
 

@@ -13,6 +13,8 @@ public class StraumrSettingsService : IStraumrSettingsService
     private const int DefaultHighlightLimit = 256 * 1024;
 
     private const int DefaultStoreLimit = 1024 * 1024;
+
+    private const int DefaultHistory = 20;
     public StraumrSettingsService(string? settingsDirectory = null)
     {
         SettingsDirectory = settingsDirectory ?? Path.Combine(
@@ -38,6 +40,10 @@ public class StraumrSettingsService : IStraumrSettingsService
 
     public int ResponseStoreLimit { get; private set; } = DefaultStoreLimit;
 
+    public int ResponseHistory { get; private set; } = DefaultHistory;
+
+    public string ResponsesDirectory => Path.Combine(SettingsDirectory, "responses");
+
     public string? Problem { get; private set; }
 
     public async Task LoadAsync(CancellationToken cancellationToken = default)
@@ -47,6 +53,7 @@ public class StraumrSettingsService : IStraumrSettingsService
         ResponseHighlight = true;
         ResponseHighlightLimit = DefaultHighlightLimit;
         ResponseStoreLimit = DefaultStoreLimit;
+        ResponseHistory = DefaultHistory;
         string path = await EnsureFileAsync(cancellationToken);
         string text;
         try
@@ -151,6 +158,14 @@ public class StraumrSettingsService : IStraumrSettingsService
         ResponseHighlightLimit = Bytes(
             Settings.Response.HighlightLimit, "highlight-limit", ResponseHighlightLimit);
         ResponseStoreLimit = Bytes(Settings.Response.StoreLimit, "store-limit", ResponseStoreLimit);
+        ResponseHistory = Settings.Response.History is not { } count ? DefaultHistory :
+            count < 0 ? InvalidHistory(count) : count;
+    }
+
+    private int InvalidHistory(int count)
+    {
+        Problem ??= $"settings.toml: response.history is {count}, which is not a count of responses";
+        return DefaultHistory;
     }
 
     private int Bytes(int? kibibytes, string key, int fallback)

@@ -15,4 +15,7 @@ public sealed class StraumrResponseSettings
 
     [TomlPropertyName("store-limit")]
     public int? StoreLimit { get; set; }
+
+    [TomlPropertyName("history")]
+    public int? History { get; set; }
 }

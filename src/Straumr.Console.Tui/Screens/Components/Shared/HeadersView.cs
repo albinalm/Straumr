@@ -15,6 +15,7 @@ internal sealed class HeadersView
     private readonly ResourceFilter _filter;
     private readonly State<string[]> _expanded = new([]);
     private readonly State<IReadOnlyList<KeyValuePair<string, string>>> _headers = new([]);
+    private IReadOnlyDictionary<(string, string), char>? _marks;
     private readonly Action<string, bool>? _notify;
     private readonly State<string> _query = new(string.Empty);
     private readonly State<int> _selected = new(0);
@@ -68,6 +69,7 @@ internal sealed class HeadersView
 
     public void SetHeaders(IReadOnlyList<KeyValuePair<string, string>> headers, string empty = "No headers.")
     {
+        _marks = null;
         _empty.Value = empty;
         _headers.Value = headers;
         _expanded.Value = [];
@@ -76,6 +78,12 @@ internal sealed class HeadersView
     }
 
     public void SetMessage(string message) => SetHeaders([], message);
+
+    public void SetDiff(IReadOnlyList<(char Mark, KeyValuePair<string, string> Header)> rows)
+    {
+        SetHeaders(rows.Select(row => row.Header).ToList());
+        _marks = rows.DistinctBy(row => (row.Header.Key, row.Header.Value)).ToDictionary(row => (row.Header.Key, row.Header.Value), row => row.Mark);
+    }
 
     private void Apply(string query)
     {
@@ -254,9 +262,24 @@ internal sealed class HeadersView
                 new ColumnDefinition { Width = GridLength.Star() })
             .Rows(new RowDefinition { Height = GridLength.Auto })
             .Cell(Marker(selected), 0, 0)
-            .Cell(line, 0, 1)
+            .Cell(Marked(header, line), 0, 1)
             .HorizontalAlignment(Align.Stretch);
     }
+
+    private Visual Marked(KeyValuePair<string, string> header, Visual line) =>
+        _marks is not null && _marks.TryGetValue((header.Key, header.Value), out char mark)
+            ? new Grid()
+                .Columns(new ColumnDefinition { Width = GridLength.Fixed(2) }, new ColumnDefinition { Width = GridLength.Star() })
+                .Rows(new RowDefinition { Height = GridLength.Auto })
+                .Cell(new TextBlock($"{mark} ").Style(mark switch
+                {
+                    '+' => StraumrStyleService.GreenText,
+                    '-' => StraumrStyleService.RedText,
+                    _ => StraumrStyleService.MutedText
+                }), 0, 0)
+                .Cell(line, 0, 1)
+                .HorizontalAlignment(Align.Stretch)
+            : line;
 
     private Visual Marker(bool selected)
     {

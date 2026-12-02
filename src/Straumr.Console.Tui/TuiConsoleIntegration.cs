@@ -21,6 +21,7 @@ public sealed class TuiConsoleIntegration : IConsoleIntegration
         services.TryAddSingleton<ExternalEditorService>();
         services.TryAddSingleton<ThemeSelectionService>();
         services.TryAddSingleton<QuickStartService>();
+        services.TryAddSingleton<SendLogService>();
         services.TryAddScoped<WorkspaceScreen>();
         services.TryAddScoped<RequestScreen>();
         services.TryAddScoped<AuthScreen>();

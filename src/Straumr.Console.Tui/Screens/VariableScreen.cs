@@ -48,16 +48,17 @@ public sealed class VariableScreen : ITuiScreen
     private Guid? _pendingDeleteId;
     private VariableJsonRenameModel? _pendingJsonRename;
     private Func<CancellationToken, Task<TuiCommandResultModel>>? _pendingNotify;
+    private readonly SendLogService _log;
     private Func<CancellationToken, Task<TuiCommandResultModel?>>? _pendingSave;
     private bool _savePaneLayout;
     private StraumrWorkspaceEntry? _workspace;
 
     public VariableScreen(IStraumrStateService state, IStraumrWorkspaceService workspaces,
         IStraumrRequestService requests, IStraumrAuthService auths, IStraumrVariableService variables,
-        IStraumrFileService files, ExternalEditorService editor)
+        IStraumrFileService files, ExternalEditorService editor, SendLogService log)
     {
-        (_state, _workspaces, _requests, _auths, _variables, _files, _editor) =
-            (state, workspaces, requests, auths, variables, files, editor);
+        (_state, _workspaces, _requests, _auths, _variables, _files, _editor, _log) =
+            (state, workspaces, requests, auths, variables, files, editor, log);
         StraumrPaneLayout layout = state.State.PaneLayouts.GetValueOrDefault(PaneLayoutKey) ?? new StraumrPaneLayout();
         _splits = new PaneSplits(layout.Panels, layout.Sections, layout.Stack);
         _splits.Changed += QueuePaneLayoutSave;
@@ -495,25 +496,33 @@ public sealed class VariableScreen : ITuiScreen
 
     private TuiCommandResultModel QueueFetch(string argument) => OnSelected(argument, item =>
     {
-        _pendingNotify = token => FetchVariableAsync(item.Id, token);
+        _pendingNotify = token => FetchVariableAsync(item.Id, item.Name, token);
         return TuiCommandResultModel.None;
     });
 
-    private async Task<TuiCommandResultModel> FetchVariableAsync(Guid id, CancellationToken cancellationToken)
+    private async Task<TuiCommandResultModel> FetchVariableAsync(Guid id, string name, CancellationToken cancellationToken)
     {
         if (_workspace is not { } workspace)
         {
             return TuiCommandResultModel.NoWorkspace;
         }
+
+        long logged = _log.Begin(SendLogKind.Variable, workspace.Id, id, name);
+        bool fetched = false;
         try
         {
             StraumrVariable variable = await _requests.RefreshVariableAsync(workspace, id, cancellationToken);
+            fetched = true;
             await LoadAsync(cancellationToken);
             return TuiCommandResultModel.Ok($"refreshed variable {variable.Name}");
         }
         catch (Exception exception) when (IsRecoverable(exception))
         {
             return TuiCommandResultModel.Failed(exception.Message);
+        }
+        finally
+        {
+            _log.Complete(logged, failed: !fetched, note: fetched ? null : "failed");
         }
     }
 

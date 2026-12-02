@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Straumr.Console.Tui.Screens.Components.Editor;
 using Straumr.Console.Tui.Screens.Components.Request;
@@ -24,10 +25,13 @@ public sealed class RequestScreen : ITuiScreen
     private const int BodyPage = 0;
     private const int ParamsPage = 2;
     private const int NetworkPage = 3;
+    private const string MarkDiffCommandId = "Response.MarkDiff";
     private readonly ScrollableContent _authView;
     private readonly State<RequestAuthenticationModel?> _authentication = new(null);
     private readonly IStraumrAuthService _auths;
     private readonly State<int> _count = new(0);
+    private readonly State<int> _historyCount = new(0);
+    private readonly State<int> _historyIndex = new(0);
     private readonly EntityWorkspaceCopyFlow _copyFlow;
     private readonly ResponseCaptureFlow _captureFlow;
     private readonly ResponseBodyReader? _reader;
@@ -53,6 +57,10 @@ public sealed class RequestScreen : ITuiScreen
     private readonly State<TextBlockStyle?> _responseStatus = new(null);
     private readonly State<string?> _arrival = new(null);
     private readonly State<ZoomModel> _zoom = new(ZoomModel.None);
+    private readonly State<StraumrResponse?> _diffBase = new(null);
+    private readonly SendLogService _log;
+    private readonly ResourceList? _logList;
+    private readonly State<int> _logCount = new(0);
     private readonly Dictionary<(Guid Workspace, Guid Request), StraumrResponse> _responses = [];
     private readonly IStraumrSecretService _secrets;
     private readonly ReferencesView _referencesView;
@@ -66,6 +74,13 @@ public sealed class RequestScreen : ITuiScreen
     private readonly State<List<RequestScreenItemModel>> _visible = new([]);
     private readonly IStraumrWorkspaceService _workspaces;
     private Guid? _displayedId;
+    private IReadOnlyList<StraumrStoredResponse> _history = [];
+    private List<SendLogEntryModel> _logEntries = [];
+    private int _logVersion = -1;
+    private Guid? _logWorkspace;
+    private DateTimeOffset? _pendingLogSent;
+    private StraumrResponse? _shown;
+    private Guid? _diffRequestId;
     private Guid? _referencesRequestId;
 
     private Guid? _editingId;
@@ -89,10 +104,10 @@ public sealed class RequestScreen : ITuiScreen
     public RequestScreen(IStraumrStateService state, IStraumrWorkspaceService workspaces,
         IStraumrRequestService requests, IStraumrAuthService auths, IStraumrSecretService secrets,
         IStraumrVariableService variables, IStraumrFileService files, IStraumrSettingsService settings,
-        ExternalEditorService editor, IStraumrEntityCopyService entityCopies)
+        ExternalEditorService editor, IStraumrEntityCopyService entityCopies, SendLogService log)
     {
-        (_state, _workspaces, _requests, _auths, _secrets, _variables, _files, _settings, _editor) =
-            (state, workspaces, requests, auths, secrets, variables, files, settings, editor);
+        (_state, _workspaces, _requests, _auths, _secrets, _variables, _files, _settings, _editor, _log) =
+            (state, workspaces, requests, auths, secrets, variables, files, settings, editor, log);
         _requestHeaders = new HeadersView(Notify);
         _responseHeaders = new HeadersView(Notify);
         _sentHeaders = new HeadersView(Notify);
@@ -174,6 +189,9 @@ public sealed class RequestScreen : ITuiScreen
         }
 
         _list.AddCommand(SendCommand());
+        _logList = StraumrStyleService.IsModern
+            ? new ResourceList([], ResourceScreenLayoutHelpers.Message(new TextBlock("No sends yet.").Style(StraumrStyleService.MutedText)), "Show")
+            : null;
         Root = StraumrStyleService.IsModern ? BuildModernLayout() : BuildClassicLayout();
         PromptCommands =
         [
@@ -206,6 +224,7 @@ public sealed class RequestScreen : ITuiScreen
     public event Action? TransientScreenOpened;
     public event Action? TransientScreenClosed;
     internal event Action<ReferenceModel>? ReferenceRequested;
+    internal event Action<TuiScreen, Guid>? LogEntryRequested;
     internal Visual ReferenceFocusTarget => _referencesView.FocusTarget;
 
     public async Task LoadAsync(CancellationToken cancellationToken)
@@ -349,6 +368,7 @@ public sealed class RequestScreen : ITuiScreen
             _pendingSend = null;
             await SendAsync(id, cancellationToken);
         }
+        RefreshLog();
         RequestScreenItemModel? item = SelectedItem;
         if (item?.Id == _displayedId)
         {
@@ -356,6 +376,7 @@ public sealed class RequestScreen : ITuiScreen
         }
 
         _displayedId = item?.Id;
+        ResetHistory();
         _authView.ScrollOffset = 0;
         _authentication.Value = null;
         if (item is null)
@@ -384,6 +405,16 @@ public sealed class RequestScreen : ITuiScreen
         }
         SetRequestPreview(request);
         ShowResponse(item.Id, request.Headers);
+        if (StraumrStyleService.IsModern)
+        {
+            await LoadHistoryAsync(item.Id, cancellationToken);
+            if (_pendingLogSent is { } logged && SelectedItem?.Id == item.Id)
+            {
+                _pendingLogSent = null;
+                ShowLogged(logged);
+            }
+        }
+
         _authentication.Value = RequestAuthenticationModel.Loading;
         RequestAuthenticationModel authentication = await RequestAuthenticationModel.LoadAsync(
             request, _workspace!, _auths, _secrets, _variables, cancellationToken);
@@ -471,6 +502,30 @@ public sealed class RequestScreen : ITuiScreen
         _responsePreview.Root.AddCommand(SendCommand(true));
         _list.AddCommand(CancelSendCommand());
         _responsePreview.Root.AddCommand(CancelSendCommand());
+        _responsePreview.Root.AddCommand(HistoryCommand("Response.Older", "Older", 1));
+        _responsePreview.Root.AddCommand(HistoryCommand("Response.Newer", "Newer", -1));
+        _responsePreview.Root.AddCommand(new Command
+        {
+            Id = MarkDiffCommandId,
+            LabelMarkup = "Diff base",
+            Gesture = TuiKeybindHelpers.Get(MarkDiffCommandId),
+            Importance = CommandImportance.Secondary,
+            Presentation = CommandPresentation.CommandBar,
+            RouteGesture = false,
+            IsVisible = _ => CanMarkDiff(),
+            CanExecute = _ => CanMarkDiff(),
+            Execute = _ => ToggleDiffBase()
+        });
+        _responsePreview.Root.KeyDown((_, e) =>
+        {
+            if (!e.Handled && CanMarkDiff() && TuiKeybindHelpers.Matches(MarkDiffCommandId, e))
+            {
+                ToggleDiffBase();
+                e.Handled = true;
+            }
+        });
+        _logList!.ItemActivated += OpenLogEntry;
+        TextBlock diffLabel = new TextBlock(DiffLabel).Style(StraumrStyleService.AccentText).Trimming(TextTrimming.EndEllipsis);
         Visual sent = new HStack(new PulseDot(() => _responseStatus.Value ?? StraumrStyleService.MutedText, () => _arrival.Value),
                 ResponseSummary())
             .Spacing(1);
@@ -482,6 +537,10 @@ public sealed class RequestScreen : ITuiScreen
                     ? ResourceScreenLayoutHelpers.Message(new HStack(new Spinner(),
                         new TextBlock("Loading requests…").Style(StraumrStyleService.MutedText)).Spacing(1))
                     : listView),
+            new PanelModel(ResourceScreenLayoutHelpers.Scrollable(_logList!), ModernPanelHelpers.Title("Log"))
+            {
+                TopRight = () => _logCount.Value > 0 ? _logCount.Value.ToString(CultureInfo.InvariantCulture) : null
+            },
             _filter, _splits, () => SelectedItem is not null,
             ModernPanelHelpers.Empty(() => "No request selected."),
             new PanelModel(ModernPanelHelpers.Detail(() => SelectedItem is { } item ? BuildSummary(item) : null, _requestPreview.Root),
@@ -492,7 +551,8 @@ public sealed class RequestScreen : ITuiScreen
             },
             new PanelModel(_responsePreview.Root, ModernPanelHelpers.Title(_responsePreview.TabStrip!))
             {
-                BottomLeft = () => _responsePreview.SelectedPage == BodyPage ? _reader!.Status() : null,
+                TopRight = HistoryPosition,
+                BottomLeft = () => _diffBase.Value is not null ? diffLabel : _responsePreview.SelectedPage == BodyPage ? _reader!.Status() : null,
                 BottomRight = () => SelectedItem is { } item && _presenter.IsSending(item.Id)
                     ? _presenter.Progress
                     : _responseStatus.Value is null ? unsent : sent,
@@ -575,10 +635,100 @@ public sealed class RequestScreen : ITuiScreen
         _requestPreview.SetPageText(ParamsPage, ContentFormatting.Fields(request.Params, "No parameters."));
     }
 
-    private void ShowResponse(Guid id, IReadOnlyDictionary<string, string> configured)
+    private void ShowResponse(Guid id, IReadOnlyDictionary<string, string> configured) =>
+        DisplayResponse(_workspace is not null && _responses.TryGetValue((_workspace.Id, id), out StraumrResponse? response)
+            ? response
+            : null, configured);
+
+    private void ResetHistory()
     {
+        if (_diffBase.Value is not null && SelectedItem?.Id != _diffRequestId)
+        {
+            _diffBase.Value = null;
+        }
+
+        _history = [];
+        _historyIndex.Value = 0;
+        _historyCount.Value = 0;
+    }
+
+    private async Task LoadHistoryAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (_workspace is not { } workspace)
+        {
+            return;
+        }
+
+        IReadOnlyList<StraumrStoredResponse> history;
+        try
+        {
+            history = await _requests.GetResponseHistoryAsync(workspace, id, cancellationToken);
+        }
+        catch (Exception exception) when (IsRecoverable(exception))
+        {
+            history = [];
+        }
+
+        if (SelectedItem?.Id != id)
+        {
+            return;
+        }
+
+        _history = history;
+        _historyIndex.Value = 0;
+        _historyCount.Value = history.Count;
+    }
+
+    private string? HistoryPosition() =>
+        _historyCount.Value > 1 ? $"{_historyIndex.Value + 1}/{_historyCount.Value}" : null;
+
+    private void StepHistory(int delta)
+    {
+        if (SelectedItem is not { Request: { } request } item || _history.Count < 2)
+        {
+            return;
+        }
+
+        int index = Math.Clamp(_historyIndex.Value + delta, 0, _history.Count - 1);
+        if (index == _historyIndex.Value)
+        {
+            Notify(delta > 0 ? "This is the oldest saved response." : "This is the newest response.", false);
+            return;
+        }
+
+        ShowHistory(item.Id, request, index);
+    }
+
+    private void ShowHistory(Guid id, StraumrRequest request, int index)
+    {
+        _historyIndex.Value = index;
+        if (index == 0)
+        {
+            ShowResponse(id, request.Headers);
+            return;
+        }
+
+        DisplayResponse(_history[index].ToResponse(), request.Headers);
+    }
+
+    private Command HistoryCommand(string id, string label, int delta) => new()
+    {
+        Id = id,
+        LabelMarkup = label,
+        Gesture = TuiKeybindHelpers.Get(id),
+        Importance = CommandImportance.Secondary,
+        Presentation = CommandPresentation.CommandBar,
+        IsVisible = _ => _historyCount.Value > 1 && !_responsePreview.Root.IsTyping(),
+        CanExecute = _ => _historyCount.Value > 1 && !_responsePreview.Root.IsTyping(),
+        ConsumesGestureWhenUnavailable = false,
+        Execute = _ => TuiKeybindHelpers.Run(id, () => StepHistory(delta))
+    };
+
+    private void DisplayResponse(StraumrResponse? response, IReadOnlyDictionary<string, string> configured)
+    {
+        _shown = response;
         _responseFailed.Value = false;
-        if (_workspace is null || !_responses.TryGetValue((_workspace.Id, id), out StraumrResponse? response))
+        if (response is null)
         {
             _responseBody.SetBody(null);
             _reader?.SetResponse(null);
@@ -625,6 +775,184 @@ public sealed class RequestScreen : ITuiScreen
         {
             _responsePreview.SetPageText(BodyPage, ContentFormatting.Unsaved(bytes));
         }
+
+        if (_diffBase.Value is { } diffBase && !SameResponse(diffBase, response))
+        {
+            ShowDiff(diffBase, response);
+        }
+    }
+
+    private void ShowDiff(StraumrResponse diffBase, StraumrResponse response)
+    {
+        _reader?.SetResponse(null);
+        _responseBody.SetBody(null);
+        string before = Beautified(diffBase);
+        string after = Beautified(response);
+        bool oversized = Math.Max(before.Length, after.Length) > _settings.ResponseHighlightLimit;
+        _responsePreview.SetPageText(BodyPage, oversized
+            ? $"These bodies are over the {ContentFormatting.Size(_settings.ResponseHighlightLimit)} highlight limit, so they are not diffed."
+            : before == after
+                ? "The bodies are identical."
+                : LineDiff.Text(before, after));
+        _responsePreview.SetPageHighlighter(BodyPage, oversized || before == after ? null : LineDiff.Highlight);
+        _responseHeaders.SetDiff(LineDiff.Headers(HeaderFormatting.Rows(diffBase.ResponseHeaders), HeaderFormatting.Rows(response.ResponseHeaders)));
+    }
+
+    private static string Beautified(StraumrResponse response)
+    {
+        string body = response.Content ?? string.Empty;
+        ContentLanguage language = ContentFormatHelpers.Detect(HeaderFormatting.ContentType(response.ResponseHeaders), body);
+        return ContentFormatHelpers.TryFormat(language, body, true, out string? formatted) ? formatted : body;
+    }
+
+    private static bool SameResponse(StraumrResponse first, StraumrResponse second) =>
+        ReferenceEquals(first, second) || first.Sent is { } sent && sent == second.Sent;
+
+    private bool CanMarkDiff() => (_shown is not null || _diffBase.Value is not null) && !_responsePreview.Root.IsTyping();
+
+    private void ToggleDiffBase()
+    {
+        if (_diffBase.Value is not null)
+        {
+            _diffBase.Value = null;
+            if (SelectedItem is { Request: { } request })
+            {
+                DisplayResponse(_shown, request.Headers);
+            }
+
+            Notify("Diff cleared", false);
+            return;
+        }
+
+        if (_shown is not { } shown)
+        {
+            return;
+        }
+
+        _diffBase.Value = shown;
+        _diffRequestId = SelectedItem?.Id;
+        Notify(_historyCount.Value > 1
+            ? $"Marked the diff base; step with {TuiKeybindHelpers.Hint("Response.Older")} and {TuiKeybindHelpers.Hint("Response.Newer")} to compare"
+            : "Marked the diff base; send the request again to compare", false);
+    }
+
+    private string DiffLabel() =>
+        _diffBase.Value is { } diffBase
+            ? $"diff base {(diffBase.Sent is { } sent ? sent.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture) : "response")} · {TuiKeybindHelpers.Hint(MarkDiffCommandId)} clear"
+            : string.Empty;
+
+    private void RefreshLog()
+    {
+        if (_logList is null || _log.Version == _logVersion && _workspace?.Id == _logWorkspace)
+        {
+            return;
+        }
+
+        _logVersion = _log.Version;
+        _logWorkspace = _workspace?.Id;
+        long? selected = (uint)_logList.SelectedIndex < (uint)_logEntries.Count ? _logEntries[_logList.SelectedIndex].Key : null;
+        _logEntries = _log.Entries.Where(entry => entry.Workspace == _workspace?.Id).ToList();
+        _logCount.Value = _logEntries.Count;
+        _logList.SetRows(_logEntries.Select(LogRow));
+        int index = selected is { } key ? _logEntries.FindIndex(entry => entry.Key == key) : -1;
+        _logList.SelectedIndex = Math.Max(index, 0);
+    }
+
+    private static ResourceRowModel LogRow(SendLogEntryModel entry) =>
+        new(SecretFormatting.Display(entry.Name),
+            LeadingToken: entry.Method is { } method
+                ? new ResourceTokenModel(method, HttpMethodFormatting.Style(new HttpMethod(method)))
+                : new ResourceTokenModel(entry.Kind == SendLogKind.Auth ? "AUTH" : "VAR", StraumrStyleService.MutedText),
+            TrailingToken: entry.InFlight ? null : LogStatus(entry),
+            InFlight: entry.InFlight,
+            Prefix: new ResourceTokenModel(entry.Started.ToString("HH:mm", CultureInfo.InvariantCulture), StraumrStyleService.MutedText));
+
+    private static ResourceTokenModel LogStatus(SendLogEntryModel entry)
+    {
+        string result = entry.Status is { } code ? code.ToString(CultureInfo.InvariantCulture) : entry.Failed ? entry.Note ?? "failed" : "ok";
+        TextBlockStyle style = entry.Status is { } status ? ChromeStatus.Style(status) :
+            entry.Failed ? StraumrStyleService.RedText : StraumrStyleService.GreenText;
+        string duration = entry.Duration is not { } elapsed ? string.Empty :
+            elapsed.TotalSeconds < 1 ? $" · {elapsed.TotalMilliseconds:0} ms" : $" · {elapsed.TotalSeconds:0.0} s";
+        return new ResourceTokenModel($"{ChromeStatus.Dot} {result}{duration}", style);
+    }
+
+    private void OpenLogEntry(int index)
+    {
+        if ((uint)index >= (uint)_logEntries.Count)
+        {
+            return;
+        }
+
+        SendLogEntryModel entry = _logEntries[index];
+        if (entry.Kind != SendLogKind.Request)
+        {
+            LogEntryRequested?.Invoke(entry.Kind == SendLogKind.Auth ? TuiScreen.Auths : TuiScreen.Variables, entry.Id);
+            return;
+        }
+
+        if (_items.Find(item => item.Id == entry.Id) is not { } item)
+        {
+            Notify($"{SecretFormatting.Display(entry.Name)} no longer exists", true);
+            return;
+        }
+
+        if (!_visible.Value.Contains(item))
+        {
+            _filter.Clear();
+        }
+
+        bool shown = _displayedId == item.Id;
+        _selectedIndex.Value = _visible.Value.IndexOf(item);
+        if (entry.Sent is not { } sent)
+        {
+            return;
+        }
+
+        if (shown)
+        {
+            ShowLogged(sent);
+        }
+        else
+        {
+            _pendingLogSent = sent;
+        }
+    }
+
+    private void ShowLogged(DateTimeOffset sent)
+    {
+        if (SelectedItem is not { Request: { } request } item)
+        {
+            return;
+        }
+
+        int index = HistoryIndexOf(sent);
+        if (index >= 0)
+        {
+            ShowHistory(item.Id, request, index);
+            return;
+        }
+
+        if (_workspace is { } workspace && _responses.TryGetValue((workspace.Id, item.Id), out StraumrResponse? live) && live.Sent == sent)
+        {
+            ShowHistory(item.Id, request, 0);
+            return;
+        }
+
+        Notify("That response is no longer in the history.", false);
+    }
+
+    private int HistoryIndexOf(DateTimeOffset sent)
+    {
+        for (int index = 0; index < _history.Count; index++)
+        {
+            if (_history[index].Sent == sent)
+            {
+                return index;
+            }
+        }
+
+        return -1;
     }
 
     private void ApplyFilter(string query) => ApplyFilter(query, SelectedItem?.Id);
@@ -872,6 +1200,7 @@ public sealed class RequestScreen : ITuiScreen
         }
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _sendCancellation.Token);
+        long? logged = null;
         try
         {
             StraumrRequest request = await _requests.GetAsync(workspace, id, false, linked.Token);
@@ -880,7 +1209,11 @@ public sealed class RequestScreen : ITuiScreen
                 throw new StraumrException(problem, StraumrError.CorruptEntry);
             }
 
+            logged = _log.Begin(SendLogKind.Request, workspace.Id, id, request.Name, request.Method.Method);
+            RefreshLog();
             StraumrResponse response = await _requests.SendAsync(workspace, request, cancellationToken: linked.Token);
+            _log.Complete(logged.Value, (int?)response.StatusCode, response.Exception is not null, null, response.Duration, response.Sent);
+            logged = null;
             _responses[(workspace.Id, id)] = response;
             _presenter.Complete(response);
             _arrival.Value = Guid.NewGuid().ToString();
@@ -893,20 +1226,32 @@ public sealed class RequestScreen : ITuiScreen
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && _sendCancellation.IsCancellationRequested)
         {
+            CompleteLogged(logged, "cancelled");
             _presenter.Fail("Request cancelled");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
+            CompleteLogged(logged, "timed out");
             _presenter.Fail("Request timed out");
         }
         catch (Exception exception) when (IsRecoverable(exception) || exception is HttpRequestException or UriFormatException or InvalidOperationException)
         {
+            CompleteLogged(logged, "failed");
             _presenter.Fail("Send failed", exception.Message);
         }
         finally
         {
+            RefreshLog();
             _sendCancellation.Dispose();
             _sendCancellation = null;
+        }
+    }
+
+    private void CompleteLogged(long? logged, string note)
+    {
+        if (logged is { } key)
+        {
+            _log.Complete(key, failed: true, note: note);
         }
     }
 

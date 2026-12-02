@@ -10,6 +10,7 @@ namespace Straumr.Core.Configuration;
 [JsonSerializable(typeof(StraumrWorkspace))]
 [JsonSerializable(typeof(StraumrRequest))]
 [JsonSerializable(typeof(StraumrStoredResponse))]
+[JsonSerializable(typeof(List<StraumrStoredResponse>))]
 [JsonSerializable(typeof(StraumrSecret))]
 [JsonSerializable(typeof(StraumrVariable))]
 [JsonSerializable(typeof(VariableSource))]

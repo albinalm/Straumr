@@ -20,6 +20,10 @@ public interface IStraumrSettingsService
 
     int ResponseStoreLimit { get; }
 
+    int ResponseHistory { get; }
+
+    string ResponsesDirectory { get; }
+
     string? Problem { get; }
 
     Task LoadAsync(CancellationToken cancellationToken = default);

@@ -28,6 +28,7 @@ public sealed class AuthScreen : ITuiScreen
     private readonly State<string> _emptyMessage = new("Loading auths…");
 
     private readonly Stopwatch _sendClock = new();
+    private readonly SendLogService _log;
     private readonly State<bool> _sending = new(false);
     private readonly IStraumrFileService _files;
     private readonly ResourceFilter _filter;
@@ -81,10 +82,10 @@ public sealed class AuthScreen : ITuiScreen
         IStraumrSecretService secrets,
         IStraumrVariableService variables,
         IStraumrFileService files,
-        ExternalEditorService editor, IStraumrEntityCopyService entityCopies)
+        ExternalEditorService editor, IStraumrEntityCopyService entityCopies, SendLogService log)
     {
-        (_state, _workspaces, _auths, _requestService, _secrets, _variables, _files, _editor) =
-            (state, workspaces, auths, requests, secrets, variables, files, editor);
+        (_state, _workspaces, _auths, _requestService, _secrets, _variables, _files, _editor, _log) =
+            (state, workspaces, auths, requests, secrets, variables, files, editor, log);
 
         StraumrPaneLayout paneLayout = state.State.PaneLayouts.GetValueOrDefault(PaneLayoutKey)
                                        ?? new StraumrPaneLayout { Stack = 65 };
@@ -836,10 +837,14 @@ public sealed class AuthScreen : ITuiScreen
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken, _sendCancellation.Token);
+        long? logged = null;
+        string? failure = "failed";
         try
         {
             StraumrAuth auth = await _auths.GetAsync(workspace, id, false, linked.Token);
+            logged = _log.Begin(SendLogKind.Auth, workspace.Id, id, auth.Name);
             string value = await _requestService.SendAuthAsync(workspace, auth, linked.Token);
+            failure = null;
             await LoadAsync(cancellationToken);
             ApplyFilter(_filter.Text, id);
             _sentAuthId = id;
@@ -849,6 +854,7 @@ public sealed class AuthScreen : ITuiScreen
         catch (OperationCanceledException) when (
             !cancellationToken.IsCancellationRequested && _sendCancellation.IsCancellationRequested)
         {
+            failure = "cancelled";
             NotificationRequested?.Invoke(TuiCommandResultModel.Failed("auth send cancelled"));
         }
         catch (Exception exception) when (IsRecoverable(exception) ||
@@ -859,6 +865,11 @@ public sealed class AuthScreen : ITuiScreen
         }
         finally
         {
+            if (logged is { } key)
+            {
+                _log.Complete(key, failed: failure is not null, note: failure);
+            }
+
             _sendClock.Stop();
             _sending.Value = false;
             _sendCancellation.Dispose();

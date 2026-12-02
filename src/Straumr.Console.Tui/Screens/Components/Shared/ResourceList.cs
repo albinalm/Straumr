@@ -557,6 +557,21 @@ public sealed partial class ResourceList : Visual, IScrollable
                 .HorizontalAlignment(Align.Stretch);
         }
 
+        if (row.Prefix is { } prefix)
+        {
+            name = new Grid()
+                .Columns(
+                    new ColumnDefinition { Width = GridLength.Fixed(_rows.Max(item => item.Prefix?.Text.Length ?? 0)) },
+                    new ColumnDefinition { Width = GridLength.Star() })
+                .Rows(new RowDefinition { Height = GridLength.Auto })
+                .ColumnGap(1)
+                .Cell(Line(prefix.Text,
+                    () => index == SelectedIndex ? prefix.SelectedStyle ?? prefix.Style : prefix.Style,
+                    TextTrimming.EndEllipsis, index), 0, 0)
+                .Cell(name, 0, 1)
+                .HorizontalAlignment(Align.Stretch);
+        }
+
         if (row.InFlight)
         {
             name = new Grid()
