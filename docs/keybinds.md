@@ -6,16 +6,16 @@ The bindings also cover the CLI's interactive prompts, so a choice made here fol
 
 ## Choose a preset
 
-Presets are `vim` (the default), `emacs`, `commander`, and `client`. They differ only in the actions listed in the tables below; everything else is shared.
+Presets are `vim` (the default), `emacs`, `commander`, and `client`. Each one is complete in its own idiom: every action has a key chosen for that preset, and none of them falls back to a vim key. Only the universal keys — `Enter`, `Escape`, `Tab`, the arrows, `Home`/`End`, `PageUp`/`PageDown`, `Delete`, `Backspace`, `Space`, `F1`, `Ctrl+c`, `Ctrl+s` and a few more — are shared.
 
 ```toml
 keybind-preset = "emacs"
 ```
 
-- **vim** — `j`/`k` to move, `g`/`G` for top and bottom, `/` to filter, `:` for the command prompt.
-- **emacs** — `Ctrl+n`/`Ctrl+p` to move, `Ctrl+g` to back out of anything, `Alt+x` for the command prompt.
-- **commander** — the function-key row: `F2` saves, `F4` edits, `F5` copies, `F7` creates, `F8` deletes, `F9` opens the command prompt.
-- **client** — what a graphical API client trains into your fingers: `Ctrl+r` sends, `Ctrl+n` creates, `Ctrl+d` duplicates, `Delete` deletes, `Ctrl+f` finds.
+- **vim** — bare letters. `j`/`k` to move, `h`/`l` between panes, `g`/`G` for top and bottom, `/` to filter, `:` for the command prompt, `y` copies, `Ctrl+h`/`j`/`k`/`l` resize.
+- **emacs** — Emacs navigation with Magit and Dired letters for actions. `Ctrl+n`/`Ctrl+p` to move, `Ctrl+f`/`Ctrl+b` between panes, `Ctrl+s` to filter, `Ctrl+g` to back out of anything, `Alt+x` for the command prompt. The mnemonic letters stay — `c` creates, `e` edits, `d` deletes, `s` sends, `x` exports, `i` imports, `v` views — but vim-only ones do not: `Alt+w` copies, as it does in Emacs, `Alt+c` copies to another workspace, and `Alt` plus an arrow resizes.
+- **commander** — Far Manager and Midnight Commander, so no bare letters at all. `F1` lists the keys, `F2` saves, `F3` views, `F4` edits, `F5` copies, `F6` sends, `F7` creates, `F8` deletes, `F9` opens the command prompt. `Shift` and `Alt` with a function key cover the rest — `Shift+F4` edits as JSON, `Shift+F1` and `Shift+F2` export and import, as Far's archive keys do — and `Ctrl` plus an arrow resizes. Desktop environments claim some `Alt`+function keys for themselves (GNOME takes `Alt+F1` and `Alt+F7`); rebind an action if its key seems ignored.
+- **client** — what a graphical API client such as Postman, Insomnia or VS Code trains into your fingers, again with no bare letters. `F1` lists the keys, `F2` edits, `Ctrl+r` sends, `Ctrl+n` creates, `Ctrl+d` duplicates, `Delete` deletes, `Ctrl+f` finds, `Ctrl+o` imports, `Ctrl+c` copies from a body or headers pane, `Ctrl+Shift` plus an arrow resizes, and `Alt` letters work like menu accelerators for everything else.
 
 All presets use the same navigation rules:
 
@@ -27,7 +27,7 @@ All presets use the same navigation rules:
 
 The footer shows the actions for the current focus. The command prompt and file-browser location input use `Tab` for completion, as shown in their hints.
 
-By default, `Enter` and `Space` activate the selected row on a focused list. That means use a workspace, edit a resource, open a browser folder, or choose an onboarding option. `c` creates or adds, `e` edits, and `d` deletes or removes the focused item, including within editors and the file browser. The commander preset uses `F4` to edit. These are separate actions, so each key can be changed or disabled independently.
+By default, `Enter` and `Space` activate the selected row on a focused list. That means use a workspace, edit a resource, open a browser folder, or choose an onboarding option. `c` creates or adds, `e` edits, and `d` deletes or removes the focused item, including within editors and the file browser. Commander uses `F7`, `F4` and `F8`, and client uses `Ctrl+n`, `F2` and `Delete`. These are separate actions, so each key can be changed or disabled independently.
 
 ## Override single actions
 
@@ -65,7 +65,7 @@ Terminals differ in what they can deliver. `Ctrl+Shift+<letter>`, and some `Alt`
 
 ## Every action
 
-`·` means the preset leaves the default alone.
+`·` means the preset uses the same universal key as vim. `none` means the action has no key in that preset. Every other cell names the key that preset uses.
 
 
 ### Global
@@ -74,7 +74,7 @@ Terminals differ in what they can deliver. `Ctrl+Shift+<letter>`, and some `Alt`
 | --- | --- | --- | --- | --- |
 | `Straumr.OpenCommandPrompt` | `:` | `Alt+x` | `F9` | `Ctrl+p` |
 | `Straumr.Interrupt` | `Ctrl+c` | · | · | · |
-| `Straumr.Shortcuts` | `?` | · | · | · |
+| `Straumr.Shortcuts` | `?` | `?` | `F1` | `F1` |
 | `Straumr.NextTab` | `Tab` | · | · | · |
 | `Straumr.NextTabAlternate` | `Ctrl+PageDown` | · | · | · |
 | `Straumr.PreviousTab` | `Shift+Tab` | · | · | · |
@@ -114,7 +114,7 @@ The request preview's **Variables & Secrets** pane uses `ResourceList` navigatio
 | `ResourceList.Down` | `Down` | · | · | · |
 | `ResourceList.Home` | `Home` | · | · | · |
 | `ResourceList.End` | `End` | · | · | · |
-| `ResourceList.PageUp` | `PageUp` | `PageUp` | · | · |
+| `ResourceList.PageUp` | `PageUp` | · | · | · |
 | `ResourceList.PageDown` | `PageDown` | `Ctrl+v` | · | · |
 | `ScrollableContent.Next` | `j` | `Ctrl+n` | `Down` | `Down` |
 | `ScrollableContent.Previous` | `k` | `Ctrl+p` | `Up` | `Up` |
@@ -124,7 +124,7 @@ The request preview's **Variables & Secrets** pane uses `ResourceList` navigatio
 | `ScrollableContent.Down` | `Down` | · | · | · |
 | `ScrollableContent.Home` | `Home` | · | · | · |
 | `ScrollableContent.End` | `End` | · | · | · |
-| `ScrollableContent.PageUp` | `PageUp` | `PageUp` | · | · |
+| `ScrollableContent.PageUp` | `PageUp` | · | · | · |
 | `ScrollableContent.PageDown` | `PageDown` | `Ctrl+v` | · | · |
 | `Select.Next` | `j` | `Ctrl+n` | `Down` | `Down` |
 | `Select.Previous` | `k` | `Ctrl+p` | `Up` | `Up` |
@@ -138,86 +138,86 @@ The request preview's **Variables & Secrets** pane uses `ResourceList` navigatio
 
 | Action | vim | emacs | commander | client |
 | --- | --- | --- | --- | --- |
-| `ResourceScreen.ResizeLeft` | `Ctrl+h` | · | · | · |
-| `ResourceScreen.ResizeRight` | `Ctrl+l` | · | · | · |
-| `ResourceScreen.ResizeUp` | `Ctrl+k` | · | · | · |
-| `ResourceScreen.ResizeDown` | `Ctrl+j` | · | · | · |
+| `ResourceScreen.ResizeLeft` | `Ctrl+h` | `Alt+Left` | `Ctrl+Left` | `Ctrl+Shift+Left` |
+| `ResourceScreen.ResizeRight` | `Ctrl+l` | `Alt+Right` | `Ctrl+Right` | `Ctrl+Shift+Right` |
+| `ResourceScreen.ResizeUp` | `Ctrl+k` | `Alt+Up` | `Ctrl+Up` | `Ctrl+Shift+Up` |
+| `ResourceScreen.ResizeDown` | `Ctrl+j` | `Alt+Down` | `Ctrl+Down` | `Ctrl+Shift+Down` |
 
 ### Workspaces
 
 | Action | vim | emacs | commander | client |
 | --- | --- | --- | --- | --- |
-| `Workspace.Create` | `c` | · | `F7` | `Ctrl+n` |
-| `Workspace.Edit` | `e` | · | `F4` | · |
-| `Workspace.Copy` | `y` | · | `F5` | `Ctrl+d` |
-| `Workspace.Delete` | `d` | · | `F8` | `Delete` |
-| `Workspace.Import` | `i` | · | · | · |
-| `Workspace.Export` | `x` | · | · | · |
+| `Workspace.Create` | `c` | `c` | `F7` | `Ctrl+n` |
+| `Workspace.Edit` | `e` | `e` | `F4` | `F2` |
+| `Workspace.Copy` | `y` | `Alt+w` | `F5` | `Ctrl+d` |
+| `Workspace.Delete` | `d` | `d` | `F8` | `Delete` |
+| `Workspace.Import` | `i` | `i` | `Shift+F2` | `Ctrl+o` |
+| `Workspace.Export` | `x` | `x` | `Shift+F1` | `Alt+x` |
 
 ### Requests
 
 | Action | vim | emacs | commander | client |
 | --- | --- | --- | --- | --- |
-| `Request.New` | `c` | · | `F7` | `Ctrl+n` |
-| `Request.Edit` | `e` | · | `F4` | · |
-| `Request.Copy` | `y` | · | `F5` | `Ctrl+d` |
-| `Request.CopyToWorkspace` | `Ctrl+y` | · | `Shift+F5` | `Ctrl+Shift+d` |
-| `Request.Delete` | `d` | · | `F8` | `Delete` |
-| `Request.EditJson` | `Ctrl+e` | · | · | · |
-| `Request.Send` | `s` | · | · | `Ctrl+r` |
-| `Request.Fullscreen` | `v` | · | `F3` | · |
-| `Request.Export` | `x` | · | · | · |
+| `Request.New` | `c` | `c` | `F7` | `Ctrl+n` |
+| `Request.Edit` | `e` | `e` | `F4` | `F2` |
+| `Request.Copy` | `y` | `Alt+w` | `F5` | `Ctrl+d` |
+| `Request.CopyToWorkspace` | `Ctrl+y` | `Alt+c` | `Shift+F5` | `Ctrl+Shift+d` |
+| `Request.Delete` | `d` | `d` | `F8` | `Delete` |
+| `Request.EditJson` | `Ctrl+e` | `Ctrl+e` | `Shift+F4` | `Ctrl+e` |
+| `Request.Send` | `s` | `s` | `F6` | `Ctrl+r` |
+| `Request.Fullscreen` | `v` | `v` | `F3` | `Alt+v` |
+| `Request.Export` | `x` | `x` | `Shift+F1` | `Alt+x` |
 
 ### Auths
 
 | Action | vim | emacs | commander | client |
 | --- | --- | --- | --- | --- |
-| `Auth.New` | `c` | · | `F7` | `Ctrl+n` |
-| `Auth.Edit` | `e` | · | `F4` | · |
-| `Auth.Copy` | `y` | · | `F5` | `Ctrl+d` |
-| `Auth.CopyToWorkspace` | `Ctrl+y` | · | `Shift+F5` | `Ctrl+Shift+d` |
-| `Auth.Delete` | `d` | · | `F8` | `Delete` |
-| `Auth.EditJson` | `Ctrl+e` | · | · | · |
-| `Auth.Send` | `s` | · | · | `Ctrl+r` |
+| `Auth.New` | `c` | `c` | `F7` | `Ctrl+n` |
+| `Auth.Edit` | `e` | `e` | `F4` | `F2` |
+| `Auth.Copy` | `y` | `Alt+w` | `F5` | `Ctrl+d` |
+| `Auth.CopyToWorkspace` | `Ctrl+y` | `Alt+c` | `Shift+F5` | `Ctrl+Shift+d` |
+| `Auth.Delete` | `d` | `d` | `F8` | `Delete` |
+| `Auth.EditJson` | `Ctrl+e` | `Ctrl+e` | `Shift+F4` | `Ctrl+e` |
+| `Auth.Send` | `s` | `s` | `F6` | `Ctrl+r` |
 | `Auth.Cancel` | `Escape` | `Ctrl+g` | · | · |
-| `Auth.ExtractHelp` | `i` | · | · | · |
+| `Auth.ExtractHelp` | `i` | `i` | none | none |
 | `Auth.ExtractHelp.Function` | `F1` | · | · | · |
 
 ### Variables
 
 | Action | vim | emacs | commander | client |
 | --- | --- | --- | --- | --- |
-| `Variable.New` | `c` | · | `F7` | `Ctrl+n` |
-| `Variable.Fetch` | `s` | · | · | · |
-| `Variable.Edit` | `e` | · | `F4` | · |
-| `Variable.Copy` | `y` | · | `F5` | `Ctrl+d` |
-| `Variable.CopyToWorkspace` | `Ctrl+y` | · | `Shift+F5` | `Ctrl+Shift+d` |
-| `Variable.Delete` | `d` | · | `F8` | `Delete` |
-| `Variable.EditJson` | `Ctrl+e` | · | · | · |
+| `Variable.New` | `c` | `c` | `F7` | `Ctrl+n` |
+| `Variable.Fetch` | `s` | `s` | `F6` | `Ctrl+r` |
+| `Variable.Edit` | `e` | `e` | `F4` | `F2` |
+| `Variable.Copy` | `y` | `Alt+w` | `F5` | `Ctrl+d` |
+| `Variable.CopyToWorkspace` | `Ctrl+y` | `Alt+c` | `Shift+F5` | `Ctrl+Shift+d` |
+| `Variable.Delete` | `d` | `d` | `F8` | `Delete` |
+| `Variable.EditJson` | `Ctrl+e` | `Ctrl+e` | `Shift+F4` | `Ctrl+e` |
 
 ### Secrets
 
 | Action | vim | emacs | commander | client |
 | --- | --- | --- | --- | --- |
-| `Secret.New` | `c` | · | `F7` | `Ctrl+n` |
-| `Secret.Edit` | `e` | · | `F4` | · |
-| `Secret.Copy` | `y` | · | `F5` | `Ctrl+d` |
-| `Secret.Delete` | `d` | · | `F8` | `Delete` |
-| `Secret.EditJson` | `Ctrl+e` | · | · | · |
+| `Secret.New` | `c` | `c` | `F7` | `Ctrl+n` |
+| `Secret.Edit` | `e` | `e` | `F4` | `F2` |
+| `Secret.Copy` | `y` | `Alt+w` | `F5` | `Ctrl+d` |
+| `Secret.Delete` | `d` | `d` | `F8` | `Delete` |
+| `Secret.EditJson` | `Ctrl+e` | `Ctrl+e` | `Shift+F4` | `Ctrl+e` |
 
 ### Responses
 
 | Action | vim | emacs | commander | client |
 | --- | --- | --- | --- | --- |
-| `Response.Send` | `s` | · | · | `Ctrl+r` |
+| `Response.Send` | `s` | `s` | `F6` | `Ctrl+r` |
 | `Response.Cancel` | `Escape` | `Ctrl+g` | · | · |
 | `Response.Back` | `Escape` | `Ctrl+g` | · | · |
-| `ResponseBody.Format` | `b` | · | · | · |
-| `ResponseBody.Highlight` | `c` | · | · | · |
-| `ResponseBody.Copy` | `y` | · | `F5` | · |
-| `ResponseBody.Open` | `e` | · | · | · |
-| `Headers.Copy` | `y` | · | `F5` | · |
-| `Headers.Expand` | `e` | · | · | · |
+| `ResponseBody.Format` | `b` | `b` | `Ctrl+b` | `Ctrl+b` |
+| `ResponseBody.Highlight` | `c` | `c` | `Alt+h` | `Alt+h` |
+| `ResponseBody.Copy` | `y` | `Alt+w` | `F5` | `Ctrl+c` |
+| `ResponseBody.Open` | `e` | `e` | `Shift+F4` | `Ctrl+e` |
+| `Headers.Copy` | `y` | `Alt+w` | `F5` | `Ctrl+c` |
+| `Headers.Expand` | `e` | `e` | `Alt+e` | `Alt+e` |
 
 A headers tab moves by header rather than by line, so `ResourceList.Next`, `Previous`, `First`, and `Last` drive it — the same keys that move any list. `Headers.Copy` copies the selected header's value, and `Headers.Expand` unfolds a value too long for one line.
 
@@ -232,14 +232,14 @@ A headers tab moves by header rather than by line, so `ResourceList.Next`, `Prev
 | `Editor.Close` | `Escape` | `Ctrl+g` | · | · |
 | `EditorField.Activate` | `Enter` | · | · | · |
 | `EditorField.ActivateAlternate` | `Space` | · | · | · |
-| `EditorField.Edit` | `e` | · | `F4` | · |
-| `ContentField.Edit` | `e` | · | `F4` | · |
+| `EditorField.Edit` | `e` | `e` | `F4` | `F2` |
+| `ContentField.Edit` | `e` | `e` | `F4` | `F2` |
 | `ContentField.Activate` | `Enter` | · | · | · |
 | `ContentField.ActivateAlternate` | `Space` | · | · | · |
-| `ContentField.Edit.Control` | `Ctrl+e` | · | · | · |
-| `KeyValueField.Add` | `c` | · | `F7` | `Ctrl+n` |
-| `KeyValueField.Edit` | `e` | · | `F4` | · |
-| `KeyValueField.Remove` | `d` | · | `F8` | `Delete` |
+| `ContentField.Edit.Control` | `Ctrl+e` | `Ctrl+e` | `Shift+F4` | `Ctrl+e` |
+| `KeyValueField.Add` | `c` | `c` | `F7` | `Ctrl+n` |
+| `KeyValueField.Edit` | `e` | `e` | `F4` | `F2` |
+| `KeyValueField.Remove` | `d` | `d` | `F8` | `Delete` |
 | `SecretSuggestions.Next` | `Down` | · | · | · |
 | `SecretSuggestions.Previous` | `Up` | · | · | · |
 | `SecretSuggestions.Insert` | `Enter` | · | · | · |
@@ -255,11 +255,11 @@ A headers tab moves by header rather than by line, so `ResourceList.Next`, `Prev
 | `KeyValuePairDialog.Submit` | `Enter` | · | · | · |
 | `WorkspaceFormDialog.Submit` | `Enter` | · | · | · |
 | `BrowserDialog.Up` | `Backspace` | · | · | · |
-| `BrowserDialog.Select` | `s` | · | · | · |
+| `BrowserDialog.Select` | `s` | `s` | `Insert` | `Alt+s` |
 | `BrowserDialog.Select.Current` | `Ctrl+Enter` | · | · | · |
-| `BrowserDialog.New` | `c` | · | `F7` | `Ctrl+n` |
-| `BrowserDialog.Rename` | `e` | · | `F4` | · |
-| `BrowserDialog.Delete` | `d` | · | `F8` | `Delete` |
+| `BrowserDialog.New` | `c` | `c` | `F7` | `Ctrl+n` |
+| `BrowserDialog.Rename` | `e` | `e` | `F4` | `F2` |
+| `BrowserDialog.Delete` | `d` | `d` | `F8` | `Delete` |
 | `BrowserDialog.Cancel` | `Escape` | `Ctrl+g` | · | · |
 | `BrowserDialog.Location` | `Ctrl+l` | · | · | · |
 | `BrowserDialog.Location.Go` | `Enter` | · | · | · |
@@ -276,11 +276,11 @@ Quick start has no actions of its own; it follows the same rules as the rest of 
 | --- | --- | --- | --- | --- |
 | `Cli.Cancel` | `Escape` | `Ctrl+g` | · | · |
 | `Cli.Next` | `j` | `Ctrl+n` | `Down` | `Down` |
-| `Cli.NextUpper` | `J` | · | · | · |
+| `Cli.NextUpper` | `J` | none | none | none |
 | `Cli.Previous` | `k` | `Ctrl+p` | `Up` | `Up` |
-| `Cli.PreviousUpper` | `K` | · | · | · |
+| `Cli.PreviousUpper` | `K` | none | none | none |
 | `Cli.First` | `g` | `Home` | `Home` | `Home` |
 | `Cli.Last` | `G` | `End` | `End` | `End` |
-| `Cli.Search` | `/` | `Ctrl+s` | · | `Ctrl+f` |
+| `Cli.Search` | `/` | `Ctrl+s` | `Ctrl+s` | `Ctrl+f` |
 
 The same action name can be bound in several places — `Request.Edit` and `Workspace.Edit` are separate actions so you can move one without moving the other, and the presets change them together.
