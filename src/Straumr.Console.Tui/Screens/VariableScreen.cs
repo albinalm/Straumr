@@ -86,19 +86,7 @@ public sealed class VariableScreen : ITuiScreen
 
         _variableView = new ScrollableContent(new ComputedVisual(BuildVariable));
         _referencesView = new ScrollableContent(new ComputedVisual(BuildReferences));
-        Visual sections = ResourceScreenLayoutHelpers.TwoPaneSections(_splits,
-            "Variable", ResourceScreenLayoutHelpers.Pane(_variableView),
-            "Known references", ResourceScreenLayoutHelpers.Pane(_referencesView));
-        Visual listView = ResourceScreenLayoutHelpers.Scrollable(_list);
-        Root = ResourceScreenLayoutHelpers.Create("Variables",
-            () => _query.Value.Length == 0 ? _count.Value.ToString() : $"{_matchCount.Value}/{_count.Value}",
-            _filter, _splits,
-            () => _loading.Value
-                ? ResourceScreenLayoutHelpers.Message(new HStack(new Spinner(),
-                    new TextBlock("Loading variables…").Style(StraumrStyleService.MutedText)).Spacing(1))
-                : listView,
-            BuildHead,
-            () => SelectedItem is null ? ResourceScreenLayoutHelpers.EmptySections() : sections);
+        Root = StraumrStyleService.IsModern ? BuildModernLayout() : BuildClassicLayout();
 
         PromptCommands =
         [
@@ -273,6 +261,45 @@ public sealed class VariableScreen : ITuiScreen
         }
     }
 
+    private Visual BuildClassicLayout()
+    {
+        Visual sections = ResourceScreenLayoutHelpers.TwoPaneSections(_splits,
+            "Variable", ResourceScreenLayoutHelpers.Pane(_variableView),
+            "Known references", ResourceScreenLayoutHelpers.Pane(_referencesView));
+        Visual listView = ResourceScreenLayoutHelpers.Scrollable(_list);
+        return ResourceScreenLayoutHelpers.Create("Variables",
+            () => _query.Value.Length == 0 ? _count.Value.ToString() : $"{_matchCount.Value}/{_count.Value}",
+            _filter, _splits,
+            () => _loading.Value
+                ? ResourceScreenLayoutHelpers.Message(new HStack(new Spinner(),
+                    new TextBlock("Loading variables…").Style(StraumrStyleService.MutedText)).Spacing(1))
+                : listView,
+            BuildHead,
+            () => SelectedItem is null ? ResourceScreenLayoutHelpers.EmptySections() : sections);
+    }
+
+    private Visual BuildModernLayout()
+    {
+        Visual listView = ResourceScreenLayoutHelpers.Scrollable(_list);
+        return ModernPanelHelpers.Screen(
+            ModernPanelHelpers.List("Variables", ListCount, _filter,
+                () => _loading.Value
+                    ? ResourceScreenLayoutHelpers.Message(new HStack(new Spinner(),
+                        new TextBlock("Loading variables…").Style(StraumrStyleService.MutedText)).Spacing(1))
+                    : listView),
+            _filter, _splits, () => SelectedItem is not null,
+            ModernPanelHelpers.Empty(() => "No variable selected."),
+            new PanelModel(ModernPanelHelpers.Detail(() => SelectedItem is { } item ? BuildSummary(item) : null, _variableView, false),
+                ModernPanelHelpers.Title("Variable"))
+            {
+                TopRight = ModernPanelHelpers.ShortId(() => SelectedItem?.Id),
+                Height = GridLength.Auto
+            },
+            new PanelModel(_referencesView, ModernPanelHelpers.Title("Known references")));
+    }
+
+    private string ListCount() => _query.Value.Length == 0 ? _count.Value.ToString() : $"{_matchCount.Value}/{_count.Value}";
+
     private Visual BuildHead()
     {
         if (SelectedItem is not { } item)
@@ -281,7 +308,12 @@ public sealed class VariableScreen : ITuiScreen
                 .Trimming(TextTrimming.EndEllipsis);
         }
 
-        Visual summary = item.IsBroken
+        return StraumrSurfaceHelpers.Bar(BuildSummary(item),
+            new TextBlock($" {item.Id.ToString()[..8]} ").Style(StraumrStyleService.TokenChip));
+    }
+
+    private static Visual BuildSummary(VariableScreenItemModel item) =>
+        item.IsBroken
             ? new TextBlock($"{item.Name} · cannot be read").Style(StraumrStyleService.RedText)
                 .Trimming(TextTrimming.EndEllipsis)
             : new HStack(
@@ -290,9 +322,6 @@ public sealed class VariableScreen : ITuiScreen
                     new TextBlock("Workspace variable").Style(StraumrStyleService.MutedText)
                         .Trimming(TextTrimming.EndEllipsis).HorizontalAlignment(Align.Stretch))
                 .Spacing(2).HorizontalAlignment(Align.Stretch);
-        return StraumrSurfaceHelpers.Bar(summary,
-            new TextBlock($" {item.Id.ToString()[..8]} ").Style(StraumrStyleService.TokenChip));
-    }
 
     private Visual BuildVariable()
     {

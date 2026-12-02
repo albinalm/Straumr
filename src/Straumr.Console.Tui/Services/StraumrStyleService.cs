@@ -89,6 +89,7 @@ internal static class StraumrStyleService
     public static DialogStyle Dialog => _set.Dialog;
     public static DialogStyle ScreenDialog => _set.ScreenDialog;
     public static GroupStyle WindowGroup => _set.WindowGroup;
+    public static GroupStyle Panel => _set.Panel;
     public static SpinnerStyle RequestPulse => _set.RequestPulse;
     public static SpinnerStyle LoadingSpinner => _set.LoadingSpinner;
     public static SpinnerStyle BusySpinner => _set.BusySpinner;

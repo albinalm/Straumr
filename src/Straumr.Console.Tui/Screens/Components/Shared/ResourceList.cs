@@ -557,7 +557,19 @@ public sealed partial class ResourceList : Visual, IScrollable
                 .HorizontalAlignment(Align.Stretch);
         }
 
-        if (row.TrailingToken is { } trailing)
+        if (row.InFlight)
+        {
+            name = new Grid()
+                .Columns(
+                    new ColumnDefinition { Width = GridLength.Star() },
+                    new ColumnDefinition { Width = GridLength.Auto })
+                .Rows(new RowDefinition { Height = GridLength.Auto })
+                .ColumnGap(1)
+                .Cell(name, 0, 0)
+                .Cell(new Spinner().Style(StraumrStyleService.BusySpinner), 0, 1)
+                .HorizontalAlignment(Align.Stretch);
+        }
+        else if (row.TrailingToken is { } trailing)
         {
             name = new Grid()
                 .Columns(

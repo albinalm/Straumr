@@ -42,7 +42,6 @@ public sealed class AuthScreen : ITuiScreen
     private readonly IStraumrSecretService _secrets;
     private readonly ScrollableContent _referencesView;
     private readonly IStraumrVariableService _variables;
-    private readonly Visual _sections;
     private readonly State<int> _selectedIndex = new(-1);
     private readonly PaneSplits _splits;
 
@@ -128,30 +127,7 @@ public sealed class AuthScreen : ITuiScreen
         _referencesView = new ScrollableContent(new ComputedVisual(BuildReferences));
         _usedByView = new ScrollableContent(new ComputedVisual(BuildUsedBy));
 
-        Visual configurationPane = ResourceScreenLayoutHelpers.Pane(_configurationView);
-        Visual credentialPane = ResourceScreenLayoutHelpers.Pane(_credentialView);
-        Visual referencesPane = ResourceScreenLayoutHelpers.Pane(_referencesView);
-        Visual usedByPane = ResourceScreenLayoutHelpers.Pane(_usedByView);
-
-        _sections = ResourceScreenLayoutHelpers.FourPaneSections(_splits,
-            ("Configuration", configurationPane),
-            ("Credential", credentialPane),
-            ("Variables & Secrets", referencesPane),
-            ("Used by", usedByPane));
-        _sections.AddCommand(SendCommand());
-        _sections.AddCommand(CancelSendCommand());
-
-        Visual listView = ResourceScreenLayoutHelpers.Scrollable(_list);
-        Root = ResourceScreenLayoutHelpers.Create("Auths",
-            () => _query.Value.Length == 0 ? _count.Value.ToString() : $"{_matchCount.Value}/{_count.Value}",
-            _filter,
-            _splits,
-            () => _loading.Value
-                ? ResourceScreenLayoutHelpers.Message(new HStack(new Spinner(),
-                    new TextBlock("Loading auths…").Style(StraumrStyleService.MutedText)).Spacing(1))
-                : listView,
-            BuildHead,
-            () => SelectedItem is null ? ResourceScreenLayoutHelpers.EmptySections() : _sections);
+        Root = StraumrStyleService.IsModern ? BuildModernLayout() : BuildClassicLayout();
 
         PromptCommands =
         [
@@ -381,6 +357,68 @@ public sealed class AuthScreen : ITuiScreen
         }
     }
 
+    private Visual BuildClassicLayout()
+    {
+        Visual configurationPane = ResourceScreenLayoutHelpers.Pane(_configurationView);
+        Visual credentialPane = ResourceScreenLayoutHelpers.Pane(_credentialView);
+        Visual referencesPane = ResourceScreenLayoutHelpers.Pane(_referencesView);
+        Visual usedByPane = ResourceScreenLayoutHelpers.Pane(_usedByView);
+
+        Visual sections = ResourceScreenLayoutHelpers.FourPaneSections(_splits,
+            ("Configuration", configurationPane),
+            ("Credential", credentialPane),
+            ("Variables & Secrets", referencesPane),
+            ("Used by", usedByPane));
+        sections.AddCommand(SendCommand());
+        sections.AddCommand(CancelSendCommand());
+
+        Visual listView = ResourceScreenLayoutHelpers.Scrollable(_list);
+        return ResourceScreenLayoutHelpers.Create("Auths",
+            () => _query.Value.Length == 0 ? _count.Value.ToString() : $"{_matchCount.Value}/{_count.Value}",
+            _filter,
+            _splits,
+            () => _loading.Value
+                ? ResourceScreenLayoutHelpers.Message(new HStack(new Spinner(),
+                    new TextBlock("Loading auths…").Style(StraumrStyleService.MutedText)).Spacing(1))
+                : listView,
+            BuildHead,
+            () => SelectedItem is null ? ResourceScreenLayoutHelpers.EmptySections() : sections);
+    }
+
+    private Visual BuildModernLayout()
+    {
+        var details = new PagedPane(false,
+            new PagedPanePageModel("Config", _configurationView, () => _configurationView),
+            new PagedPanePageModel("Refs", _referencesView, () => _referencesView),
+            new PagedPanePageModel("Used by", _usedByView, () => _usedByView));
+        details.Root.AddCommand(SendCommand());
+        details.Root.AddCommand(CancelSendCommand());
+        _credentialView.AddCommand(SendCommand());
+        _credentialView.AddCommand(CancelSendCommand());
+        Visual pulse = InFlightPulseHelpers.Create("SENDING", _sendClock);
+        Visual listView = ResourceScreenLayoutHelpers.Scrollable(_list);
+        return ModernPanelHelpers.Screen(
+            ModernPanelHelpers.List("Auths", ListCount, _filter,
+                () => _loading.Value
+                    ? ResourceScreenLayoutHelpers.Message(new HStack(new Spinner(),
+                        new TextBlock("Loading auths…").Style(StraumrStyleService.MutedText)).Spacing(1))
+                    : listView),
+            _filter, _splits, () => SelectedItem is not null,
+            ModernPanelHelpers.Empty(() => "No auth selected."),
+            new PanelModel(ModernPanelHelpers.Detail(() => SelectedItem is { } item ? BuildSummary(item) : null, details.Root),
+                ModernPanelHelpers.Title(details.TabStrip))
+            {
+                TopRight = ModernPanelHelpers.ShortId(() => SelectedItem?.Id),
+                FocusTarget = () => details.FocusTarget
+            },
+            new PanelModel(_credentialView, ModernPanelHelpers.Title("Credential"))
+            {
+                BottomRight = () => _sending.Value ? pulse : null
+            });
+    }
+
+    private string ListCount() => _query.Value.Length == 0 ? _count.Value.ToString() : $"{_matchCount.Value}/{_count.Value}";
+
     private Visual BuildHead()
     {
         if (SelectedItem is not { } item)
@@ -389,23 +427,24 @@ public sealed class AuthScreen : ITuiScreen
                 .Trimming(TextTrimming.EndEllipsis);
         }
 
-        Visual summary = item.Auth is { } auth
-            ? new HStack(
-                    new TextBlock(SecretFormatting.Display(auth.Name)).Style(StraumrStyleService.PrimaryText)
-                        .Trimming(TextTrimming.EndEllipsis),
-                    new TextBlock(AuthFormatting.TypeName(auth.Config)).Style(StraumrStyleService.AccentText)
-                        .Trimming(TextTrimming.EndEllipsis)
-                        .HorizontalAlignment(Align.Stretch))
-                .Spacing(2)
-                .HorizontalAlignment(Align.Stretch)
-            : new TextBlock($"{item.Name} · cannot be read").Style(StraumrStyleService.RedText)
-                .Trimming(TextTrimming.EndEllipsis);
-
         Visual badge = new TextBlock($" {item.Id.ToString()[..8]} ").Style(StraumrStyleService.TokenChip);
-        return StraumrSurfaceHelpers.Bar(summary, new ComputedVisual(() => _sending.Value
+        return StraumrSurfaceHelpers.Bar(BuildSummary(item), new ComputedVisual(() => _sending.Value
             ? InFlightPulseHelpers.Create("SENDING", _sendClock)
             : badge));
     }
+
+    private static Visual BuildSummary(AuthScreenItemModel item) =>
+        item.Auth is { } auth
+                ? new HStack(
+                        new TextBlock(SecretFormatting.Display(auth.Name)).Style(StraumrStyleService.PrimaryText)
+                            .Trimming(TextTrimming.EndEllipsis),
+                        new TextBlock(AuthFormatting.TypeName(auth.Config)).Style(StraumrStyleService.AccentText)
+                            .Trimming(TextTrimming.EndEllipsis)
+                            .HorizontalAlignment(Align.Stretch))
+                    .Spacing(2)
+                    .HorizontalAlignment(Align.Stretch)
+                : new TextBlock($"{item.Name} · cannot be read").Style(StraumrStyleService.RedText)
+                    .Trimming(TextTrimming.EndEllipsis);
 
     private Visual BuildConfiguration()
     {

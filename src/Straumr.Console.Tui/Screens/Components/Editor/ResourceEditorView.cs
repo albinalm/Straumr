@@ -73,28 +73,20 @@ internal sealed class ResourceEditorView
             };
         }
 
-        _pages = new PagedPane(
+        _pages = EditorChromeHelpers.Pages(
             _forms.Select(form => new PagedPanePageModel(form.Title, form.Root, () => form.FocusTarget)
             {
                 Visible = () => form.Applies
             }).ToArray());
 
-        Grid content = new Grid()
-            .Columns(new ColumnDefinition { Width = GridLength.Star() })
-            .Rows(
-                new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto },
-                new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto },
-                new RowDefinition { Height = GridLength.Star() }, new RowDefinition { Height = GridLength.Auto },
-                new RowDefinition { Height = GridLength.Auto })
-            .Cell(StraumrHeaderHelpers.Create(() => _headerName.Value, workspaceName), 0, 0)
-            .Cell(StraumrSurfaceHelpers.HeaderDivider(), 1, 0)
-            .Cell(BuildBar(summary, sourceName), 2, 0)
-            .Cell(_pages.TabRule, 3, 0)
-            .Cell(ResourceScreenLayoutHelpers.Pane(_pages.Root), 4, 0)
-            .Cell(StraumrSurfaceHelpers.FooterDivider(), 5, 0)
-            .Cell(BuildFooter(workspaceName), 6, 0)
-            .HorizontalAlignment(Align.Stretch)
-            .VerticalAlignment(Align.Stretch);
+        Visual content = StraumrStyleService.IsModern
+            ? EditorChromeHelpers.Modern(BuildPanel(summary, sourceName), BuildFooter(workspaceName))
+            : EditorChromeHelpers.Classic(
+                StraumrHeaderHelpers.Create(() => _headerName.Value, workspaceName),
+                BuildBar(summary, sourceName),
+                _pages.TabRule!,
+                ResourceScreenLayoutHelpers.Pane(_pages.Root),
+                BuildFooter(workspaceName));
 
         _dialog = StraumrDialogHelpers.CreateScreen(content);
         AddSaveCommands();
@@ -285,7 +277,44 @@ internal sealed class ResourceEditorView
 
     private Visual BuildBar(Visual summary, string? sourceName)
     {
-        Visual status = new HStack(
+        _flash = new SavedFlashVisual(SaveStatus(), _justSaved);
+
+        Visual right = sourceName is null
+            ? _flash
+            : new HStack(
+                    new TextBlock("Source").Style(StraumrStyleService.MutedText),
+                    new TextBlock(SecretFormatting.Display(sourceName)).Style(StraumrStyleService.PrimaryText),
+                    _flash)
+                .Spacing(2);
+
+        return StraumrSurfaceHelpers.Inset(
+            StraumrSurfaceHelpers.Bar(summary, right),
+            ResourceScreenLayoutHelpers.PaneInset);
+    }
+
+    private PanelModel BuildPanel(Visual summary, string? sourceName)
+    {
+        _flash = new SavedFlashVisual(SaveStatus(), _justSaved);
+        Visual head = sourceName is null
+            ? summary
+            : StraumrSurfaceHelpers.Bar(summary, new HStack(
+                    new TextBlock("Source").Style(StraumrStyleService.MutedText),
+                    new TextBlock(SecretFormatting.Display(sourceName)).Style(StraumrStyleService.PrimaryText))
+                .Spacing(2));
+        SavedFlashVisual flash = _flash;
+        return new PanelModel(ModernPanelHelpers.Detail(() => head, _pages.Root),
+            new HStack(new TextBlock(() => _headerName.Value).Style(StraumrStyleService.BrightText),
+                    new TextBlock("─").Style(StraumrStyleService.MutedText),
+                    _pages.TabStrip)
+                .Spacing(1))
+        {
+            TopRightVisual = () => flash,
+            FocusTarget = () => _pages.FocusTarget
+        };
+    }
+
+    private Visual SaveStatus() =>
+        new HStack(
                 new TextBlock(() => _saving.Value ? "●" : _dirty.Value ? "●" : "○")
                     .Style(() => _saving.Value
                         ? StraumrStyleService.AccentText
@@ -306,21 +335,6 @@ internal sealed class ResourceEditorView
                             : StraumrStyleService.MutedBrightText)
                     .Trimming(TextTrimming.EndEllipsis))
             .Spacing(1);
-
-        _flash = new SavedFlashVisual(status, _justSaved);
-
-        Visual right = sourceName is null
-            ? _flash
-            : new HStack(
-                    new TextBlock("Source").Style(StraumrStyleService.MutedText),
-                    new TextBlock(SecretFormatting.Display(sourceName)).Style(StraumrStyleService.PrimaryText),
-                    _flash)
-                .Spacing(2);
-
-        return StraumrSurfaceHelpers.Inset(
-            StraumrSurfaceHelpers.Bar(summary, right),
-            ResourceScreenLayoutHelpers.PaneInset);
-    }
 
     private Visual BuildFooter(Func<string?> workspaceName) =>
         StraumrFooterHelpers.Create(

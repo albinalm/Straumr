@@ -49,11 +49,12 @@ public sealed class RequestScreen : ITuiScreen
     private readonly HeadersView _sentHeaders;
     private readonly State<string> _responseSummary = new("Not sent");
     private readonly State<TextBlockStyle?> _responseStatus = new(null);
+    private readonly State<string?> _arrival = new(null);
     private readonly Dictionary<(Guid Workspace, Guid Request), StraumrResponse> _responses = [];
     private readonly IStraumrSecretService _secrets;
     private readonly ReferencesView _referencesView;
     private readonly IStraumrVariableService _variables;
-    private readonly Visual _sections;
+    private readonly IResponsePresenter _presenter;
     private readonly State<int> _selectedIndex = new(-1);
     private readonly IStraumrSettingsService _settings;
     private readonly PaneSplits _splits;
@@ -76,7 +77,6 @@ public sealed class RequestScreen : ITuiScreen
     private Func<CancellationToken, Task<TuiCommandResultModel>>? _pendingSave;
     private Guid? _pendingSend;
     private string? _responseNotice;
-    private RequestResponseView? _responseView;
     private bool _savePaneLayout;
     private CancellationTokenSource? _sendCancellation;
     private StraumrWorkspaceEntry? _workspace;
@@ -93,13 +93,26 @@ public sealed class RequestScreen : ITuiScreen
         _requestHeaders = new HeadersView(Notify);
         _responseHeaders = new HeadersView(Notify);
         _sentHeaders = new HeadersView(Notify);
-        _requestPreview = new PreviewPane(PreviewPanePageModel.Text("Body"),
-            PreviewPanePageModel.Custom("Headers", _requestHeaders.Root, () => _requestHeaders.FocusTarget),
-            PreviewPanePageModel.Text("Params"));
-        _responsePreview = new PreviewPane(PreviewPanePageModel.Text("Body"),
-            PreviewPanePageModel.Custom("Headers", _responseHeaders.Root, () => _responseHeaders.FocusTarget),
-            PreviewPanePageModel.Custom("Sent headers", _sentHeaders.Root, () => _sentHeaders.FocusTarget),
-            PreviewPanePageModel.Text("Network"));
+        _authView = new ScrollableContent(new ComputedVisual(BuildAuthentication));
+        _referencesView = new ReferencesView(reference => ReferenceRequested?.Invoke(reference));
+        _requestPreview = StraumrStyleService.IsModern
+            ? PreviewPane.InBorder(PreviewPanePageModel.Text("Body"),
+                PreviewPanePageModel.Custom("Headers", _requestHeaders.Root, () => _requestHeaders.FocusTarget),
+                PreviewPanePageModel.Text("Params"),
+                PreviewPanePageModel.Custom("Auth", _authView, () => _authView),
+                PreviewPanePageModel.Custom("Refs", _referencesView.Root, () => _referencesView.FocusTarget))
+            : new PreviewPane(PreviewPanePageModel.Text("Body"),
+                PreviewPanePageModel.Custom("Headers", _requestHeaders.Root, () => _requestHeaders.FocusTarget),
+                PreviewPanePageModel.Text("Params"));
+        _responsePreview = StraumrStyleService.IsModern
+            ? PreviewPane.InBorder(PreviewPanePageModel.Text("Body"),
+                PreviewPanePageModel.Custom("Headers", _responseHeaders.Root, () => _responseHeaders.FocusTarget),
+                PreviewPanePageModel.Custom("Sent", _sentHeaders.Root, () => _sentHeaders.FocusTarget),
+                PreviewPanePageModel.Text("Network"))
+            : new PreviewPane(PreviewPanePageModel.Text("Body"),
+                PreviewPanePageModel.Custom("Headers", _responseHeaders.Root, () => _responseHeaders.FocusTarget),
+                PreviewPanePageModel.Custom("Sent headers", _sentHeaders.Root, () => _sentHeaders.FocusTarget),
+                PreviewPanePageModel.Text("Network"));
         _requestBody = new BodyPreviewService(_requestPreview, Notify,
             () => BodyOptions with { Format = ResponseBodyFormat.Beautify });
         _responseBody = new BodyPreviewService(_responsePreview, Notify, () => BodyOptions,
@@ -120,6 +133,19 @@ public sealed class RequestScreen : ITuiScreen
         _list.BindSelectedIndex(_selectedIndex);
         _list.ItemActivated += _ => RequestEdit();
         _filter = new ResourceFilter("filter requests", ApplyFilter, () => _list);
+        _presenter = ResponsePresenterHelpers.Create(
+            () => new ClassicResponsePresenter(() => ActiveWorkspaceName, () => BodyOptions, ViewBodyExternally,
+                () => _sendCancellation?.Cancel(), id =>
+                {
+                    if (_sendCancellation is not null)
+                    {
+                        return false;
+                    }
+
+                    QueueSend(id);
+                    return true;
+                }, () => TransientScreenOpened?.Invoke(), () => TransientScreenClosed?.Invoke()),
+            () => new InlineResponsePresenter(message => Notify(message, true), FocusResponse, () => ApplyFilter(_filter.Text)));
         _list.AddCommand(ActionCommand("New", () => OpenEditor(null, false), () => _workspace is not null));
         _list.AddCommand(ActionCommand("Edit", RequestEdit, () => SelectedItem is not null,
             TuiKeybindHelpers.SecondaryPresentation("ResourceList.Activate")));
@@ -141,43 +167,7 @@ public sealed class RequestScreen : ITuiScreen
         }
 
         _list.AddCommand(SendCommand());
-        _authView = new ScrollableContent(new ComputedVisual(BuildAuthentication));
-        _referencesView = new ReferencesView(reference => ReferenceRequested?.Invoke(reference));
-        Visual responsePane = ResourceScreenLayoutHelpers.Pane(_responsePreview.Root);
-        JunctionRule responseRule = StraumrSurfaceHelpers.TitledDivider("Response", responsePane);
-        Visual responseSummary = new TextBlock(() => _responseSummary.Value)
-            .Style(() => _responseFailed.Value ? StraumrStyleService.RedText : StraumrStyleService.MutedBrightText)
-            .Trimming(TextTrimming.EndEllipsis);
-        responseRule.EndLabel = StraumrStyleService.IsModern
-            ? new HStack(ChromeStatus.DotFor(() => _responseStatus.Value), responseSummary).Spacing(1)
-            : responseSummary;
-        Visual authPane = ResourceScreenLayoutHelpers.Pane(_authView);
-        Visual referencesPane = ResourceScreenLayoutHelpers.Pane(_referencesView.Root);
-        Visual authColumn = new Grid()
-            .Columns(new ColumnDefinition { Width = GridLength.Star() })
-            .Rows(
-                new RowDefinition { Height = GridLength.Star() },
-                new RowDefinition { Height = GridLength.Auto },
-                new RowDefinition { Height = GridLength.Star() })
-            .Cell(authPane, 0, 0)
-            .Cell(StraumrSurfaceHelpers.TitledDivider("Variables & Secrets", referencesPane), 1, 0)
-            .Cell(referencesPane, 2, 0)
-            .HorizontalAlignment(Align.Stretch)
-            .VerticalAlignment(Align.Stretch);
-        _sections = ResourceScreenLayoutHelpers.StackedSections(_splits,
-            ResourceScreenLayoutHelpers.TwoPaneSections(_splits, "Authentication", authColumn,
-                "Request", ResourceScreenLayoutHelpers.Pane(_requestPreview.Root), authPane.Owns),
-            responseRule, responsePane);
-        _sections.AddCommand(SendCommand(true));
-        Visual listView = ResourceScreenLayoutHelpers.Scrollable(_list);
-        Root = ResourceScreenLayoutHelpers.Create("Requests",
-            () => _query.Value.Length == 0 ? _count.Value.ToString() : $"{_matchCount.Value}/{_count.Value}",
-            _filter,
-            _splits,
-            () => _loading.Value ? ResourceScreenLayoutHelpers.Message(new HStack(new Spinner(),
-                new TextBlock("Loading requests…").Style(StraumrStyleService.MutedText)).Spacing(1)) : listView,
-            BuildHead,
-            () => SelectedItem is null ? ResourceScreenLayoutHelpers.EmptySections() : _sections);
+        Root = StraumrStyleService.IsModern ? BuildModernLayout() : BuildClassicLayout();
         PromptCommands =
         [
             new TuiCommandModel("select", SelectRequestAsync) { Aliases = ["r"], ArgumentValues = RequestNames },
@@ -277,7 +267,7 @@ public sealed class RequestScreen : ITuiScreen
     public async Task UpdateAsync(CancellationToken cancellationToken)
     {
         await _copyFlow.UpdateAsync(cancellationToken);
-        _responseView?.Update();
+        _presenter.Update();
         _editorView?.Update();
         if (_editorNotice is { } notice)
         {
@@ -288,11 +278,7 @@ public sealed class RequestScreen : ITuiScreen
         if (_responseNotice is { } responseNotice)
         {
             _responseNotice = null;
-            if (_responseView is { } view)
-            {
-                view.Report(responseNotice, true);
-            }
-            else
+            if (!_presenter.Report(responseNotice))
             {
                 Notify(responseNotice, true);
             }
@@ -429,6 +415,104 @@ public sealed class RequestScreen : ITuiScreen
         }
     }
 
+    private Visual BuildClassicLayout()
+    {
+        Visual responsePane = ResourceScreenLayoutHelpers.Pane(_responsePreview.Root);
+        JunctionRule responseRule = StraumrSurfaceHelpers.TitledDivider("Response", responsePane);
+        Visual responseSummary = new TextBlock(() => _responseSummary.Value)
+            .Style(() => _responseFailed.Value ? StraumrStyleService.RedText : StraumrStyleService.MutedBrightText)
+            .Trimming(TextTrimming.EndEllipsis);
+        responseRule.EndLabel = responseSummary;
+        Visual authPane = ResourceScreenLayoutHelpers.Pane(_authView);
+        Visual referencesPane = ResourceScreenLayoutHelpers.Pane(_referencesView.Root);
+        Visual authColumn = new Grid()
+            .Columns(new ColumnDefinition { Width = GridLength.Star() })
+            .Rows(
+                new RowDefinition { Height = GridLength.Star() },
+                new RowDefinition { Height = GridLength.Auto },
+                new RowDefinition { Height = GridLength.Star() })
+            .Cell(authPane, 0, 0)
+            .Cell(StraumrSurfaceHelpers.TitledDivider("Variables & Secrets", referencesPane), 1, 0)
+            .Cell(referencesPane, 2, 0)
+            .HorizontalAlignment(Align.Stretch)
+            .VerticalAlignment(Align.Stretch);
+        Visual sections = ResourceScreenLayoutHelpers.StackedSections(_splits,
+            ResourceScreenLayoutHelpers.TwoPaneSections(_splits, "Authentication", authColumn,
+                "Request", ResourceScreenLayoutHelpers.Pane(_requestPreview.Root), authPane.Owns),
+            responseRule, responsePane);
+        sections.AddCommand(SendCommand(true));
+        Visual listView = ResourceScreenLayoutHelpers.Scrollable(_list);
+        return ResourceScreenLayoutHelpers.Create("Requests",
+            () => _query.Value.Length == 0 ? _count.Value.ToString() : $"{_matchCount.Value}/{_count.Value}",
+            _filter,
+            _splits,
+            () => _loading.Value ? ResourceScreenLayoutHelpers.Message(new HStack(new Spinner(),
+                new TextBlock("Loading requests…").Style(StraumrStyleService.MutedText)).Spacing(1)) : listView,
+            BuildHead,
+            () => SelectedItem is null ? ResourceScreenLayoutHelpers.EmptySections() : sections);
+    }
+
+    private Visual BuildModernLayout()
+    {
+        _requestPreview.Root.AddCommand(SendCommand(true));
+        _responsePreview.Root.AddCommand(SendCommand(true));
+        _list.AddCommand(CancelSendCommand());
+        _responsePreview.Root.AddCommand(CancelSendCommand());
+        Visual sent = new HStack(new PulseDot(() => _responseStatus.Value ?? StraumrStyleService.MutedText, () => _arrival.Value),
+                ResponseSummary())
+            .Spacing(1);
+        Visual unsent = new HStack(ChromeStatus.DotFor(() => null), ResponseSummary()).Spacing(1);
+        Visual listView = ResourceScreenLayoutHelpers.Scrollable(_list);
+        return ModernPanelHelpers.Screen(
+            ModernPanelHelpers.List("Requests", ListCount, _filter,
+                () => _loading.Value
+                    ? ResourceScreenLayoutHelpers.Message(new HStack(new Spinner(),
+                        new TextBlock("Loading requests…").Style(StraumrStyleService.MutedText)).Spacing(1))
+                    : listView),
+            _filter, _splits, () => SelectedItem is not null,
+            ModernPanelHelpers.Empty(() => "No request selected."),
+            new PanelModel(ModernPanelHelpers.Detail(() => SelectedItem is { } item ? BuildSummary(item) : null, _requestPreview.Root),
+                ModernPanelHelpers.Title(_requestPreview.TabStrip!))
+            {
+                TopRight = ModernPanelHelpers.ShortId(() => SelectedItem?.Id),
+                FocusTarget = () => _requestPreview.FocusTarget
+            },
+            new PanelModel(_responsePreview.Root, ModernPanelHelpers.Title(_responsePreview.TabStrip!))
+            {
+                BottomRight = () => SelectedItem is { } item && _presenter.IsSending(item.Id)
+                    ? _presenter.Progress
+                    : _responseStatus.Value is null ? unsent : sent,
+                FocusTarget = () => _responsePreview.FocusTarget
+            });
+    }
+
+    private Visual ResponseSummary() =>
+        new TextBlock(() => _responseSummary.Value)
+            .Style(() => _responseFailed.Value ? StraumrStyleService.RedText : StraumrStyleService.MutedBrightText)
+            .Trimming(TextTrimming.EndEllipsis);
+
+    private string ListCount() => _query.Value.Length == 0 ? _count.Value.ToString() : $"{_matchCount.Value}/{_count.Value}";
+
+    private void FocusResponse()
+    {
+        Visual target = _responsePreview.FocusTarget;
+        target.App?.Focus(target);
+    }
+
+    private Command CancelSendCommand() =>
+        new()
+        {
+            Id = "Response.Cancel",
+            LabelMarkup = "Cancel send",
+            Gesture = TuiKeybindHelpers.Get("Response.Cancel"),
+            Importance = CommandImportance.Primary,
+            Presentation = CommandPresentation.CommandBar,
+            IsVisible = _ => _sendCancellation is not null,
+            CanExecute = _ => _sendCancellation is not null,
+            ConsumesGestureWhenUnavailable = false,
+            Execute = _ => _sendCancellation?.Cancel()
+        };
+
     private Visual BuildHead()
     {
         if (SelectedItem is not { } item)
@@ -436,14 +520,16 @@ public sealed class RequestScreen : ITuiScreen
             return new TextBlock("No request selected.").Style(StraumrStyleService.MutedText).Trimming(TextTrimming.EndEllipsis);
         }
 
-        Visual summary = item.Request is { } request
-            ? new HStack(new TextBlock(request.Method.Method).Style(HttpMethodFormatting.Style(request.Method))
-                    .MinWidth(request.Method.Method.Length),
-                new TextBlock(SecretFormatting.Display(RequestEditorStateModel.FromRequest(request).GetDisplayUri())).Style(StraumrStyleService.PrimaryText)
-                    .Trimming(TextTrimming.EndEllipsis).HorizontalAlignment(Align.Stretch)).Spacing(2)
-            : new TextBlock($"{SecretFormatting.Display(item.Name)} · cannot be read").Style(StraumrStyleService.RedText).Trimming(TextTrimming.EndEllipsis);
-        return StraumrSurfaceHelpers.Bar(summary, new TextBlock($" {item.Id.ToString()[..8]} ").Style(StraumrStyleService.TokenChip));
+        return StraumrSurfaceHelpers.Bar(BuildSummary(item), new TextBlock($" {item.Id.ToString()[..8]} ").Style(StraumrStyleService.TokenChip));
     }
+
+    private static Visual BuildSummary(RequestScreenItemModel item) =>
+        item.Request is { } request
+                ? new HStack(new TextBlock(request.Method.Method).Style(HttpMethodFormatting.Style(request.Method))
+                        .MinWidth(request.Method.Method.Length),
+                    new TextBlock(SecretFormatting.Display(RequestEditorStateModel.FromRequest(request).GetDisplayUri())).Style(StraumrStyleService.PrimaryText)
+                        .Trimming(TextTrimming.EndEllipsis).HorizontalAlignment(Align.Stretch)).Spacing(2)
+                : new TextBlock($"{SecretFormatting.Display(item.Name)} · cannot be read").Style(StraumrStyleService.RedText).Trimming(TextTrimming.EndEllipsis);
 
     private Visual BuildAuthentication()
     {
@@ -539,7 +625,8 @@ public sealed class RequestScreen : ITuiScreen
                 HttpMethodFormatting.Style(request.Method), request.Method == HttpMethod.Delete ? StraumrStyleService.RedBrightText : null) : null,
             TrailingToken: StraumrStyleService.IsModern && _workspace is { } workspace && _responses.TryGetValue((workspace.Id, item.Id), out StraumrResponse? response)
                 ? ChromeStatus.Token(response)
-                : null)));
+                : null,
+            InFlight: _presenter.IsSending(item.Id))));
         int index = selected is { } id ? _visible.Value.FindIndex(item => item.Id == id) : -1;
         _selectedIndex.Value = index >= 0 ? index : _visible.Value.Count > 0 ? 0 : -1;
         if (!_loadError.Value && _workspace is not null)
@@ -713,9 +800,8 @@ public sealed class RequestScreen : ITuiScreen
                 return TuiCommandResultModel.Failed("a request is already being sent");
             }
 
-            _responseView = BuildResponseView(item.Id, request, () => _list.App?.Focus(_list));
             QueueSend(item.Id);
-            ShowResponseView();
+            _presenter.Sending(item.Id, request, () => _list.App?.Focus(_list));
             return TuiCommandResultModel.None;
         }));
 
@@ -726,9 +812,8 @@ public sealed class RequestScreen : ITuiScreen
             return;
         }
 
-        _responseView = BuildResponseView(item.Id, item.Request!, () => _list.App?.Focus(_list));
         QueueSend(item.Id);
-        ShowResponseView();
+        _presenter.Sending(item.Id, item.Request!, () => _list.App?.Focus(_list));
     }
 
     private void OpenResponse()
@@ -739,35 +824,9 @@ public sealed class RequestScreen : ITuiScreen
             return;
         }
 
-        _responseView = BuildResponseView(item.Id, request,
+        _presenter.Open(item.Id, request, response,
             () => _responsePreview.FocusTarget.App?.Focus(_responsePreview.FocusTarget));
-        _responseView.Complete(response, true);
-        ShowResponseView();
     }
-
-    private void ShowResponseView()
-    {
-        _responseView!.Show();
-        TransientScreenOpened?.Invoke();
-    }
-
-    private RequestResponseView BuildResponseView(Guid id, StraumrRequest request, Action restoreFocus) =>
-        new(request, ActiveWorkspaceName, () => BodyOptions, ViewBodyExternally,
-            () => _sendCancellation?.Cancel(), () =>
-            {
-                if (_sendCancellation is not null)
-                {
-                    return;
-                }
-
-                QueueSend(id);
-                _responseView?.Restart();
-            }, () =>
-            {
-                _responseView = null;
-                restoreFocus();
-                TransientScreenClosed?.Invoke();
-            });
 
     private void QueueSend(Guid id)
     {
@@ -793,7 +852,8 @@ public sealed class RequestScreen : ITuiScreen
 
             StraumrResponse response = await _requests.SendAsync(workspace, request, cancellationToken: linked.Token);
             _responses[(workspace.Id, id)] = response;
-            _responseView?.Complete(response);
+            _presenter.Complete(response);
+            _arrival.Value = Guid.NewGuid().ToString();
             if (StraumrStyleService.IsModern)
             {
                 ApplyFilter(_filter.Text);
@@ -803,15 +863,15 @@ public sealed class RequestScreen : ITuiScreen
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && _sendCancellation.IsCancellationRequested)
         {
-            _responseView?.Fail("Request cancelled");
+            _presenter.Fail("Request cancelled");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            _responseView?.Fail("Request timed out");
+            _presenter.Fail("Request timed out");
         }
         catch (Exception exception) when (IsRecoverable(exception) || exception is HttpRequestException or UriFormatException or InvalidOperationException)
         {
-            _responseView?.Fail("Send failed", exception.Message);
+            _presenter.Fail("Send failed", exception.Message);
         }
         finally
         {
@@ -1036,7 +1096,7 @@ public sealed class RequestScreen : ITuiScreen
             return;
         }
 
-        _responseView?.Suspend();
+        _presenter.Suspend();
         ExternalActionRequested?.Invoke(new TuiExternalActionModel(async token =>
         {
             try
@@ -1049,7 +1109,7 @@ public sealed class RequestScreen : ITuiScreen
             }
 
             return TuiCommandResultModel.None;
-        }, _responseView is null ? _responsePreview.FocusTarget : _list));
+        }, _presenter.IsOpen ? _list : _responsePreview.FocusTarget));
     }
 
     private void EditContentExternally(ExternalContentEditModel edit)

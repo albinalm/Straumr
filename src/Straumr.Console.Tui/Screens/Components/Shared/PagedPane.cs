@@ -10,7 +10,9 @@ internal sealed class PagedPane
 
     private readonly Visual[] _tabs;
 
-    public PagedPane(params PagedPanePageModel[] pages)
+    public PagedPane(params PagedPanePageModel[] pages) : this(true, pages) { }
+
+    public PagedPane(bool tabsOnRule, params PagedPanePageModel[] pages)
     {
         _pages = pages;
         _page = new State<int>(FirstApplicable(0));
@@ -26,15 +28,25 @@ internal sealed class PagedPane
         _tabs = _pages.Select(BuildTab).ToArray();
         SyncTabs();
 
-        TabRule = StraumrSurfaceHelpers.HorizontalDivider();
-        TabRule.StartLabel = new HStack(_tabs).Spacing(0);
+        if (tabsOnRule)
+        {
+            TabRule = StraumrSurfaceHelpers.HorizontalDivider();
+            TabRule.StartLabel = new HStack(_tabs).Spacing(0);
+            TabStrip = TabRule;
+        }
+        else
+        {
+            TabStrip = BuildStrip();
+        }
 
         Root.AddTabNavigation(step => Change(Step(step)), () => _pages.Count(page => page.Applies) > 1);
     }
 
     public Visual Root { get; }
 
-    public JunctionRule TabRule { get; }
+    public JunctionRule? TabRule { get; }
+
+    public Visual TabStrip { get; }
 
     public int SelectedPage => _page.Value;
 
@@ -128,6 +140,24 @@ internal sealed class PagedPane
         }
 
         return SelectedPage;
+    }
+
+    private Visual BuildStrip()
+    {
+        HStack strip = new HStack().Spacing(0);
+        for (int index = 0; index < _tabs.Length; index++)
+        {
+            int tab = index;
+            if (index > 0)
+            {
+                strip.Add(new TextBlock("│").Style(StraumrStyleService.MutedText)
+                    .IsVisible(() => _pages[tab].Applies && _pages.Take(tab).Any(page => page.Applies)));
+            }
+
+            strip.Add(_tabs[index]);
+        }
+
+        return strip;
     }
 
     private Visual BuildTab(PagedPanePageModel page, int index)
