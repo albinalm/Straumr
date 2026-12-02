@@ -328,7 +328,7 @@ public static class StraumrThemeService
             Purple = resolved["purple"]
         };
 
-        if (!TryChrome(document, palette, fallbackTheme?.Chrome, out StraumrChromeModel chrome, out error))
+        if (!TryChrome(document, fallbackTheme?.Chrome, out StraumrChromeModel chrome, out error))
         {
             return false;
         }
@@ -358,7 +358,6 @@ public static class StraumrThemeService
 
     private static bool TryChrome(
         ThemeDocumentModel document,
-        StraumrPaletteModel palette,
         StraumrChromeModel? fallback,
         out StraumrChromeModel chrome,
         out string? error)
@@ -378,55 +377,13 @@ public static class StraumrThemeService
             ? StraumrMotionModel.Still
             : new StraumrMotionModel(
                 animations?.Spinner ?? (animations?.Enabled is true || inherited.Spinner),
-                animations?.Pulse ?? (animations?.Enabled is true || inherited.Pulse),
-                animations?.Transitions ?? (animations?.Enabled is true || inherited.Transitions));
-
-        if (!TryColors(document.Gradient?.Stops, "gradient stop", [palette.Green, palette.Accent, palette.Purple],
-                out Color[] ramp, out error))
-        {
-            return false;
-        }
+                animations?.Pulse ?? (animations?.Enabled is true || inherited.Pulse));
 
         chrome = new StraumrChromeModel
         {
             Layout = layout,
-            Motion = motion,
-            Ramp = ramp
+            Motion = motion
         };
-        return true;
-    }
-
-    private static bool TryColors(
-        IReadOnlyList<string>? written,
-        string what,
-        Color[] derived,
-        out Color[] colors,
-        out string? error)
-    {
-        error = null;
-        if (written is null)
-        {
-            colors = derived;
-            return true;
-        }
-
-        if (written.Count == 0)
-        {
-            colors = [];
-            error = $"{what}s are empty; name at least one colour or leave the line out";
-            return false;
-        }
-
-        colors = new Color[written.Count];
-        for (int index = 0; index < written.Count; index++)
-        {
-            if (!ThemeColorHelpers.TryParse(written[index], out colors[index], out string? problem))
-            {
-                error = $"{what} {index + 1} {problem}";
-                return false;
-            }
-        }
-
         return true;
     }
 

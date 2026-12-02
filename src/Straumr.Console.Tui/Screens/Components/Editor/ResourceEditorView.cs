@@ -87,7 +87,7 @@ internal sealed class ResourceEditorView
                 new RowDefinition { Height = GridLength.Star() }, new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition { Height = GridLength.Auto })
             .Cell(StraumrHeaderHelpers.Create(() => _headerName.Value, workspaceName), 0, 0)
-            .Cell(StraumrSurfaceHelpers.HorizontalDivider(), 1, 0)
+            .Cell(StraumrSurfaceHelpers.HeaderDivider(), 1, 0)
             .Cell(BuildBar(summary, sourceName), 2, 0)
             .Cell(_pages.TabRule, 3, 0)
             .Cell(ResourceScreenLayoutHelpers.Pane(_pages.Root), 4, 0)

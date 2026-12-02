@@ -39,6 +39,9 @@ internal static class StraumrSurfaceHelpers
         return rule;
     }
 
+    public static Visual HeaderDivider() =>
+        StraumrStyleService.IsModern ? new Padder().Padding(new Thickness(0)) : HorizontalDivider();
+
     public static Visual FooterDivider() =>
         StraumrStyleService.IsModern ? new Padder().Padding(new Thickness(0)) : HorizontalDivider();
 

@@ -31,9 +31,6 @@ red-bright         = "#FFB3BE"
 purple             = "#D9B6D6"
 brand              = "#B2B2DD"
 
-# The sun: the header tagline.
-section            = "#D9C08E"
-
 [methods]
 get                = "#86D9A0"
 post               = "#8FA8F0"
@@ -52,7 +49,3 @@ punctuation        = "#6B7088"
 
 [animations]
 enabled            = true
-
-# Valley floor to sky.
-[gradient]
-stops              = ["#3F5F55", "#5E7F64", "#8FA584", "#86ABAA", "#9EA6DA", "#B9B4E6", "#D9B6D6", "#F0E6F2"]

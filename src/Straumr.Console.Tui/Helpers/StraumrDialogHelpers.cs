@@ -25,7 +25,6 @@ internal static class StraumrDialogHelpers
         dialog.Width(() => TerminalViewportHelpers.Columns(dialog));
         dialog.Height(() => TerminalViewportHelpers.Rows(dialog));
         dialog.BlockFieldTraversal();
-        dialog.AddCommand(StraumrFooterHelpers.ShortcutsCommand(() => !dialog.IsTyping()));
         return dialog;
     }
 

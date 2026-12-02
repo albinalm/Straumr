@@ -36,14 +36,13 @@ The terminal UI has two layouts, and the theme picks one.
 
 **v2**, the default, is the modern one:
 
-- **Header.** A line between waves — networking jokes and stream puns, such as `~~ Retry-After: fika ~~` — that types itself out and changes every 15 to 25 minutes. On the right, your machine's download and upload rate, updated once a second in fixed-width slots so nothing shifts as the numbers change, each with a short sparkline. On a narrow terminal the sparklines and then the upload rate give way before the line is cut.
+- **No header.** The screen starts with content; there is no title row and no outer frame.
 - **Section titles.** Uppercase, with a rule that lights up in the accent colour while that section has focus.
-- **Status line.** One slim line at the bottom: `⏵⏵ workspace › screen`, then the most useful keys for whatever has focus. `?` unfolds every key above it and folds them away again. Messages appear in the same place, with a green or red dot.
-- **Command prompt.** `:` opens it in a rounded box above the status line.
+- **Status line.** At the bottom: `workspace › screen`, then every key for whatever has focus, over as many lines as it needs. Messages take the keys' place for a few seconds, with a green or red dot.
+- **Command prompt.** `:` opens it on the status line, in place of the keys.
 - **Requests.** Each request in the list carries a coloured dot and the status code of its last response: green for 2xx, violet for 3xx, amber for 4xx, red for 5xx or a failed send. The divider above the response has the same dot.
-- **Sending.** While a request is in flight, a spinner names what is happening and counts the seconds.
-- **Network tab.** The response's timing is drawn as gauges for headers, body and the whole exchange, which fill along the theme's gradient, followed by size, rate, protocol and when it was sent.
-- **Frames.** Dialogs, dropdowns and menus have rounded corners, and there is no outer frame around the window.
+- **Sending.** While a request is in flight, a braille spinner turns and the seconds count up.
+- **Frames.** Dialogs, dropdowns and menus have rounded corners.
 
 **v1** is the classic layout: a framed window, `{straumr}` and the active workspace in the header, filled section chips, and every key listed along the bottom.
 
@@ -54,7 +53,7 @@ The terminal UI has two layouts, and the theme picks one.
 :animations off    still every animation; :animations on brings them back
 ```
 
-Both are saved to `settings.toml`, where they win over the theme. A theme can also set them itself, along with which animations run and the colours of the gauges and sparklines; see [the theme guide](../themes/README.md).
+Both are saved to `settings.toml`, where they win over the theme. A theme can also set them itself, along with which animations run; see [the theme guide](../themes/README.md).
 
 Four rules hold on every screen and in every editor:
 
