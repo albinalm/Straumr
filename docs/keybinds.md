@@ -229,6 +229,8 @@ The request preview's **Variables & Secrets** pane uses `ResourceList` navigatio
 | `ResponseBody.Tree` | `t` | `t` | `Ctrl+t` | `Alt+t` |
 | `ResponseBody.CopyPath` | `Y` | `w` | `Ctrl+Insert` | `Alt+c` |
 | `ResponseBody.Query` | `/` | `Ctrl+s` | `Ctrl+s` | `Ctrl+f` |
+| `Response.Older` | `[` | `Alt+p` | `Alt+Left` | `Alt+Left` |
+| `Response.Newer` | `]` | `Alt+n` | `Alt+Right` | `Alt+Right` |
 | `JsonTree.ExpandAll` | `Plus` | · | · | · |
 | `JsonTree.CollapseAll` | `-` | · | · | · |
 | `Headers.Copy` | `y` | `Alt+w` | `F5` | `Ctrl+c` |

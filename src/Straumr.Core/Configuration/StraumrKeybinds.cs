@@ -113,6 +113,8 @@ public static class StraumrKeybinds
             ["ResponseBody.Tree"] = "t",
             ["ResponseBody.CopyPath"] = "Y",
             ["ResponseBody.Query"] = "/",
+            ["Response.Older"] = "[",
+            ["Response.Newer"] = "]",
             ["JsonTree.ExpandAll"] = "Plus",
             ["JsonTree.CollapseAll"] = "-",
             ["Headers.Copy"] = "y",

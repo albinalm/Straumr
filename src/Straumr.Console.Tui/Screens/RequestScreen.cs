@@ -28,6 +28,8 @@ public sealed class RequestScreen : ITuiScreen
     private readonly State<RequestAuthenticationModel?> _authentication = new(null);
     private readonly IStraumrAuthService _auths;
     private readonly State<int> _count = new(0);
+    private readonly State<int> _historyCount = new(0);
+    private readonly State<int> _historyIndex = new(0);
     private readonly EntityWorkspaceCopyFlow _copyFlow;
     private readonly ResponseCaptureFlow _captureFlow;
     private readonly ResponseBodyReader? _reader;
@@ -66,6 +68,7 @@ public sealed class RequestScreen : ITuiScreen
     private readonly State<List<RequestScreenItemModel>> _visible = new([]);
     private readonly IStraumrWorkspaceService _workspaces;
     private Guid? _displayedId;
+    private IReadOnlyList<StraumrStoredResponse> _history = [];
     private Guid? _referencesRequestId;
 
     private Guid? _editingId;
@@ -356,6 +359,7 @@ public sealed class RequestScreen : ITuiScreen
         }
 
         _displayedId = item?.Id;
+        ResetHistory();
         _authView.ScrollOffset = 0;
         _authentication.Value = null;
         if (item is null)
@@ -384,6 +388,11 @@ public sealed class RequestScreen : ITuiScreen
         }
         SetRequestPreview(request);
         ShowResponse(item.Id, request.Headers);
+        if (StraumrStyleService.IsModern)
+        {
+            await LoadHistoryAsync(item.Id, cancellationToken);
+        }
+
         _authentication.Value = RequestAuthenticationModel.Loading;
         RequestAuthenticationModel authentication = await RequestAuthenticationModel.LoadAsync(
             request, _workspace!, _auths, _secrets, _variables, cancellationToken);
@@ -471,6 +480,8 @@ public sealed class RequestScreen : ITuiScreen
         _responsePreview.Root.AddCommand(SendCommand(true));
         _list.AddCommand(CancelSendCommand());
         _responsePreview.Root.AddCommand(CancelSendCommand());
+        _responsePreview.Root.AddCommand(HistoryCommand("Response.Older", "Older", 1));
+        _responsePreview.Root.AddCommand(HistoryCommand("Response.Newer", "Newer", -1));
         Visual sent = new HStack(new PulseDot(() => _responseStatus.Value ?? StraumrStyleService.MutedText, () => _arrival.Value),
                 ResponseSummary())
             .Spacing(1);
@@ -492,6 +503,7 @@ public sealed class RequestScreen : ITuiScreen
             },
             new PanelModel(_responsePreview.Root, ModernPanelHelpers.Title(_responsePreview.TabStrip!))
             {
+                TopRight = HistoryPosition,
                 BottomLeft = () => _responsePreview.SelectedPage == BodyPage ? _reader!.Status() : null,
                 BottomRight = () => SelectedItem is { } item && _presenter.IsSending(item.Id)
                     ? _presenter.Progress
@@ -575,10 +587,89 @@ public sealed class RequestScreen : ITuiScreen
         _requestPreview.SetPageText(ParamsPage, ContentFormatting.Fields(request.Params, "No parameters."));
     }
 
-    private void ShowResponse(Guid id, IReadOnlyDictionary<string, string> configured)
+    private void ShowResponse(Guid id, IReadOnlyDictionary<string, string> configured) =>
+        DisplayResponse(_workspace is not null && _responses.TryGetValue((_workspace.Id, id), out StraumrResponse? response)
+            ? response
+            : null, configured);
+
+    private void ResetHistory()
+    {
+        _history = [];
+        _historyIndex.Value = 0;
+        _historyCount.Value = 0;
+    }
+
+    private async Task LoadHistoryAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (_workspace is not { } workspace)
+        {
+            return;
+        }
+
+        IReadOnlyList<StraumrStoredResponse> history;
+        try
+        {
+            history = await _requests.GetResponseHistoryAsync(workspace, id, cancellationToken);
+        }
+        catch (Exception exception) when (IsRecoverable(exception))
+        {
+            history = [];
+        }
+
+        if (SelectedItem?.Id != id)
+        {
+            return;
+        }
+
+        _history = history;
+        _historyIndex.Value = 0;
+        _historyCount.Value = history.Count;
+    }
+
+    private string? HistoryPosition() =>
+        _historyCount.Value > 1 ? $"{_historyIndex.Value + 1}/{_historyCount.Value}" : null;
+
+    private void StepHistory(int delta)
+    {
+        if (SelectedItem is not { Request: { } request } item || _history.Count < 2)
+        {
+            return;
+        }
+
+        int index = Math.Clamp(_historyIndex.Value + delta, 0, _history.Count - 1);
+        if (index == _historyIndex.Value)
+        {
+            Notify(delta > 0 ? "This is the oldest saved response." : "This is the newest response.", false);
+            return;
+        }
+
+        _historyIndex.Value = index;
+        if (index == 0)
+        {
+            ShowResponse(item.Id, request.Headers);
+            return;
+        }
+
+        DisplayResponse(_history[index].ToResponse(), request.Headers);
+    }
+
+    private Command HistoryCommand(string id, string label, int delta) => new()
+    {
+        Id = id,
+        LabelMarkup = label,
+        Gesture = TuiKeybindHelpers.Get(id),
+        Importance = CommandImportance.Secondary,
+        Presentation = CommandPresentation.CommandBar,
+        IsVisible = _ => _historyCount.Value > 1 && !_responsePreview.Root.IsTyping(),
+        CanExecute = _ => _historyCount.Value > 1 && !_responsePreview.Root.IsTyping(),
+        ConsumesGestureWhenUnavailable = false,
+        Execute = _ => TuiKeybindHelpers.Run(id, () => StepHistory(delta))
+    };
+
+    private void DisplayResponse(StraumrResponse? response, IReadOnlyDictionary<string, string> configured)
     {
         _responseFailed.Value = false;
-        if (_workspace is null || !_responses.TryGetValue((_workspace.Id, id), out StraumrResponse? response))
+        if (response is null)
         {
             _responseBody.SetBody(null);
             _reader?.SetResponse(null);
