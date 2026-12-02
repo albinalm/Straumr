@@ -18,8 +18,6 @@ internal static class ModernPanelHelpers
 
     private const int FooterRows = 8;
 
-    private const int FooterMinimumRows = 30;
-
     public static Visual Title(string text) => new TextBlock(text).Style(StraumrStyleService.BrightText);
 
     public static Visual Title(Visual tabs, string? text = null) =>
@@ -98,13 +96,37 @@ internal static class ModernPanelHelpers
         PanelModel empty,
         params PanelModel[] detail)
     {
-        var listBox = new PanelBox(1, list);
-        PanelBox[] details = detail.Select((panel, index) => new PanelBox(index + 2, panel)).ToArray();
-        PanelBox? footerBox = listFooter is null ? null : new PanelBox(details.Length + 2, listFooter);
-        var emptyBox = new PanelBox(2, empty);
-        Grid layout = null!;
+        Func<int> total = () => 0;
+        var listBox = new PanelBox(1, list, () => total());
+        PanelBox[] details = detail.Select((panel, index) => new PanelBox(index + 2, panel, () => total())).ToArray();
+        PanelBox? footerBox = listFooter is null ? null : new PanelBox(details.Length + 2, listFooter, () => total());
+        var emptyBox = new PanelBox(2, empty, () => total());
+        ResponsivePanels layout = null!;
+        bool listLast = true;
+        int detailLast = 0;
 
-        bool FooterShown() => footerBox is not null && TerminalViewportHelpers.Rows(layout) >= FooterMinimumRows;
+        bool FooterShown() => footerBox is not null && layout.Roomy.Value && layout.Arrangement.Value != PanelArrangement.Stacked;
+
+        bool ShowList()
+        {
+            if (listBox.Root.HasFocusWithin || footerBox?.Root.HasFocusWithin == true)
+            {
+                listLast = true;
+            }
+            else if (emptyBox.Root.HasFocusWithin || details.Any(box => box.Root.HasFocusWithin))
+            {
+                listLast = false;
+            }
+
+            return listLast;
+        }
+
+        int FocusedDetail()
+        {
+            int index = Array.FindIndex(details, box => box.Root.HasFocusWithin);
+            detailLast = index >= 0 ? index : detailLast;
+            return detailLast;
+        }
 
         ZoomModel Active()
         {
@@ -118,7 +140,7 @@ internal static class ModernPanelHelpers
 
         bool Full() => Active().Level == PanelZoomLevel.Full;
 
-        Visual stack = Stack(splits, details, Active);
+        Visual stack = Stack(splits, details, Active, () => layout.Arrangement.Value == PanelArrangement.Single, FocusedDetail);
         Visual detailColumn = new FlexiblePane(new ComputedVisual(() => hasDetail() ? stack : emptyBox.Root)
             .HorizontalAlignment(Align.Stretch)
             .VerticalAlignment(Align.Stretch));
@@ -135,22 +157,15 @@ internal static class ModernPanelHelpers
                 .HorizontalAlignment(Align.Stretch)
                 .VerticalAlignment(Align.Stretch);
 
-        layout = new Grid()
-            .Columns(
-                new ColumnDefinition().Width(() => Full() ? GridLength.Fixed(0) : splits.Panels.First),
-                new ColumnDefinition().Width(() => Full() ? GridLength.Fixed(0) : GridLength.Fixed(1)),
-                new ColumnDefinition().Width(() => splits.Panels.Second))
-            .Rows(new RowDefinition { Height = GridLength.Star() })
-            .Cell(listColumn, 0, 0)
-            .Cell(detailColumn, 0, 2)
-            .HorizontalAlignment(Align.Stretch)
-            .VerticalAlignment(Align.Stretch);
+        layout = new ResponsivePanels(listColumn, detailColumn, splits, Full, ShowList);
 
         IReadOnlyList<PanelBox> Panels()
         {
             PanelBox[] shown = hasDetail() ? [listBox, .. details] : [listBox, .. details.Select(_ => emptyBox)];
             return FooterShown() ? [.. shown, footerBox!] : shown;
         }
+
+        total = () => layout.Arrangement.Value == PanelArrangement.Single ? Panels().Count : 0;
 
         filter.AttachCommands(layout);
         AttachResizeCommands(layout, splits, filter, detailColumn);
@@ -202,7 +217,7 @@ internal static class ModernPanelHelpers
         });
     }
 
-    private static Visual Stack(PaneSplits splits, PanelBox[] panels, Func<ZoomModel> zoom)
+    private static Visual Stack(PaneSplits splits, PanelBox[] panels, Func<ZoomModel> zoom, Func<bool> single, Func<int> focused)
     {
         if (panels.Length == 1)
         {
@@ -217,7 +232,9 @@ internal static class ModernPanelHelpers
 
         GridLength Normal(int index) => split ? index == 0 ? splits.Stack.First : splits.Stack.Second : panels[index].Height;
 
-        GridLength Height(int index) => zoom() switch
+        GridLength Height(int index) => single()
+            ? index == focused() ? GridLength.Star() : GridLength.Fixed(0)
+            : zoom() switch
         {
             { Level: PanelZoomLevel.Normal } => Normal(index),
             { Level: PanelZoomLevel.Half, Panel: var panel } => index == panel ? GridLength.Star(HalfShare) : GridLength.Star(1),
