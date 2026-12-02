@@ -51,7 +51,7 @@ This section gates everything below it. Satisfy it before writing code.
 - Reuse existing components in `Screens/Components` and state/binding patterns before introducing custom layout, scrolling, focus, or clipping behavior.
 - Route colour and control styles through `StraumrStyleService`/the theme models. Do not add ad-hoc colours or assume colours are RGB; themes may use terminal defaults or palette slots.
 - Text and body editing hands off to the user's `$EDITOR`; that handoff is the product's premise, so do not build an in-TUI text editor for it.
-- Bind keys through `StraumrKeybinds` action ids, never to literal keys. A new action needs a default in `StraumrKeybinds.Defaults` and a row in `docs/keybinds.md`, which `settings.toml` points users to.
+- Bind keys through `StraumrKeybinds` action ids, never to literal keys. A new action needs a default in `StraumrKeybinds.Defaults`, an explicit key in every other preset in `StraumrKeybindPresets` unless the default is a universal key, and a row in `docs/keybinds.md`, which `settings.toml` points users to.
 - The theme picks the layout (`v1` classic, `v2` modern) and which animations run. Keep layout differences in the shared builders (`StraumrHeaderHelpers`, `StraumrFooterHelpers`, `StraumrSurfaceHelpers`, `InFlightPulseHelpers`) and `Screens/Components/Chrome`, not branched through screens. An animated visual returns `long.MaxValue` from `NextAnimationTick` when its motion flag is off or it has nothing to move.
 - TUI theme changes rebuild the scoped app tree. Keep TUI registrations independent of CLI registration so the TUI can run on its own.
 

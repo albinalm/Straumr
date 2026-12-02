@@ -75,13 +75,13 @@ Nothing is in edit mode until you press `Enter`. Editing a single value opens a 
 | `Enter` | select what has focus — save from a text field, press a button, pick an option |
 | `Escape` | close the popup |
 
-Drag the splits with `Ctrl+h`/`Ctrl+l`/`Ctrl+k`/`Ctrl+j` (vim preset). Where you leave them is remembered per screen.
+Drag the splits with `Ctrl+h`/`Ctrl+l`/`Ctrl+k`/`Ctrl+j` (vim), `Alt` plus an arrow (emacs), `Ctrl` plus an arrow (commander), or `Ctrl+Shift` plus an arrow (client). Where you leave them is remembered per screen.
 
 `/` opens the filter over the current list. On requests it matches the name, the URL, or the method, so `/post` and `/users` both narrow the list; elsewhere it matches the name. The count beside the screen title shows matches over total.
 
 Every headers tab carries a filter of its own, opened with the same `/` while the tab has focus, with its own count above it. It matches header names and values, so `/auth` finds the header and `/json` finds whatever declares it.
 
-Headers move a header at a time, not a line at a time, on the same keys that move any list — `j`/`k`, `g`/`G` in the vim preset. The selected one is marked down its left edge, and `y` copies its value.
+Headers move a header at a time, not a line at a time, on the same keys that move any list — `j`/`k`, `g`/`G` in the vim preset. The selected one is marked down its left edge, and `y` copies its value (`Alt+w` with emacs, `F5` with commander, `Ctrl+c` with client).
 
 Each header is one line, cut off where it runs out of room, so a list of twenty stays a list of twenty. `e` unfolds the selected one over as many lines as its value needs and folds it back again. That is the setting worth knowing for tokens: a bearer token wrapped in full is thirty lines and buries everything under it, which is why it is not the default.
 
@@ -124,7 +124,7 @@ Prefix a command with a screen name to run it from anywhere: `:rq send users` go
 
 **Export** (`x` with the vim preset, or `:export <name>`) turns the selected request into a `curl`, `wget`, or PowerShell command and copies it to the clipboard. Pick the format first. Variables are resolved into the command. If the request uses secrets or has an auth, a dialog asks whether to include their values; **Leave out** exports `{{secret:name}}` and `{{auth:Name}}` placeholders instead. When the terminal has no clipboard, the command opens in `$EDITOR`.
 
-Requests, auths and variables also offer **Copy to workspace**: `Ctrl+y` with vim/emacs, `Shift+F5` with commander, or `Ctrl+Shift+d` with client. Choose another workspace in the selector; `/` filters its names. The copy keeps its name unless that name is already taken, in which case a prompt asks for a new unique name. Cancel either step to leave everything as it was. The source and active workspace stay in place.
+Requests, auths and variables also offer **Copy to workspace**: `Ctrl+y` with vim, `Alt+c` with emacs, `Shift+F5` with commander, or `Ctrl+Shift+d` with client. Choose another workspace in the selector; `/` filters its names. The copy keeps its name unless that name is already taken, in which case a prompt asks for a new unique name. Cancel either step to leave everything as it was. The source and active workspace stay in place.
 
 The same flow is available as `:copy-to <name>` on those screens, or `:rq copy-to users` from elsewhere. Each copy gets a new ID and keeps the entity's configuration and JSONC comments; saved request responses are not copied. Secrets are global and do not need a workspace copy.
 
@@ -163,7 +163,7 @@ On Requests, move to **Variables & Secrets** with the pane keys (`h`/`l` or `Lef
 
 ## Sending
 
-`s` on a request sends it (`Ctrl+r` in the client preset). The response pane fills in as it arrives, and the divider above it carries the status and timing. `Escape` cancels a request still in flight. In the v2 layout the list row picks up the response's status dot and code the moment it comes back.
+`s` on a request sends it (`F6` with commander, `Ctrl+r` with client). The response pane fills in as it arrives, and the divider above it carries the status and timing. `Escape` cancels a request still in flight. In the v2 layout the list row picks up the response's status dot and code the moment it comes back.
 
 On a **Body** tab — the response's and the request's alike — `b` cycles beautify and minify, `c` turns highlighting on and off, and `y` copies. Straumr works out what the body is from its `Content-Type`, falling back to reading the body itself: JSON, XML, HTML, YAML, and form-urlencoded are coloured by token, and JSON, XML, and HTML are also beautified and minified. Anything else is shown as it was sent, and `b` says so rather than changing it.
 
