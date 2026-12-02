@@ -10,11 +10,13 @@ namespace Straumr.Console.Tui.Screens.Components.Shared;
 internal sealed class InFlightElapsedLabel : Visual, IAnimatedVisual
 {
     private readonly Stopwatch _clock;
-    private readonly string _label;
+    private readonly Func<string> _label;
     private readonly TextBlock _text;
     private long _nextTick;
 
-    public InFlightElapsedLabel(string label, Stopwatch clock)
+    public InFlightElapsedLabel(string label, Stopwatch clock) : this(() => label, clock) { }
+
+    public InFlightElapsedLabel(Func<string> label, Stopwatch clock)
     {
         _label = label;
         _clock = clock;
@@ -52,5 +54,5 @@ internal sealed class InFlightElapsedLabel : Visual, IAnimatedVisual
 
     protected override void ArrangeCore(in Rectangle finalRect) => _text.Arrange(finalRect);
 
-    private string Format(TimeSpan elapsed) => $"{_label} · {elapsed.TotalSeconds:0.0} s";
+    private string Format(TimeSpan elapsed) => $"{_label()} · {elapsed.TotalSeconds:0.0} s";
 }

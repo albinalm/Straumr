@@ -14,6 +14,7 @@ using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Commands;
 using XenoAtom.Terminal.UI.Controls;
 using XenoAtom.Terminal.UI.Styling;
+using XenoAtom.Terminal.UI.Text;
 using ResourceList = Straumr.Console.Tui.Screens.Components.Shared.ResourceList;
 using ScrollableContent = Straumr.Console.Tui.Screens.Components.Shared.ScrollableContent;
 
@@ -61,6 +62,9 @@ public sealed class RequestScreen : ITuiScreen
     private readonly SendLogService _log;
     private readonly ResourceList? _logList;
     private readonly State<int> _logCount = new(0);
+    private readonly SendProgressTracker? _sendProgress;
+    private readonly State<ResolvedUrlModel?> _resolvedUrl = new(null);
+    private readonly Dictionary<Guid, ResolvedUrlModel> _resolvedUrls = [];
     private readonly Dictionary<(Guid Workspace, Guid Request), StraumrResponse> _responses = [];
     private readonly IStraumrSecretService _secrets;
     private readonly ReferencesView _referencesView;
@@ -81,6 +85,7 @@ public sealed class RequestScreen : ITuiScreen
     private DateTimeOffset? _pendingLogSent;
     private StraumrResponse? _shown;
     private Guid? _diffRequestId;
+    private Guid? _sendingId;
     private Guid? _referencesRequestId;
 
     private Guid? _editingId;
@@ -155,6 +160,7 @@ public sealed class RequestScreen : ITuiScreen
         _list.BindSelectedIndex(_selectedIndex);
         _list.ItemActivated += _ => RequestEdit();
         _filter = new ResourceFilter("filter requests", ApplyFilter, () => _list);
+        _sendProgress = StraumrStyleService.IsModern ? new SendProgressTracker(() => _list) : null;
         _presenter = ResponsePresenterHelpers.Create(
             () => new ClassicResponsePresenter(() => ActiveWorkspaceName, () => BodyOptions, ViewBodyExternally,
                 () => _sendCancellation?.Cancel(), id =>
@@ -167,7 +173,14 @@ public sealed class RequestScreen : ITuiScreen
                     QueueSend(id);
                     return true;
                 }, () => TransientScreenOpened?.Invoke(), () => TransientScreenClosed?.Invoke()),
-            () => new InlineResponsePresenter(message => Notify(message, true), FocusResponse, () => ApplyFilter(_filter.Text)));
+            () => new InlineResponsePresenter(message => Notify(message, true), FocusResponse, () => ApplyFilter(_filter.Text), _sendProgress!.Label));
+        if (_sendProgress is not null)
+        {
+            _sendProgress.Changed += progress =>
+                _referencesView.SetResolving(SelectedItem?.Id == _sendingId && progress is { Phase: StraumrSendPhase.ResolvingVariable } resolving
+                    ? resolving.Name
+                    : null);
+        }
         _list.AddCommand(ActionCommand("New", () => OpenEditor(null, false), () => _workspace is not null));
         _list.AddCommand(ActionCommand("Edit", RequestEdit, () => SelectedItem is not null,
             TuiKeybindHelpers.SecondaryPresentation("ResourceList.Activate")));
@@ -235,6 +248,8 @@ public sealed class RequestScreen : ITuiScreen
         _loadError.Value = false;
         _displayedId = null;
         _authentication.Value = null;
+        _resolvedUrls.Clear();
+        _resolvedUrl.Value = null;
         try
         {
             await _state.LoadAsync(cancellationToken);
@@ -377,6 +392,8 @@ public sealed class RequestScreen : ITuiScreen
 
         _displayedId = item?.Id;
         ResetHistory();
+        _resolvedUrl.Value = null;
+        _referencesView.SetResolving(null);
         _authView.ScrollOffset = 0;
         _authentication.Value = null;
         if (item is null)
@@ -407,6 +424,7 @@ public sealed class RequestScreen : ITuiScreen
         ShowResponse(item.Id, request.Headers);
         if (StraumrStyleService.IsModern)
         {
+            await LoadResolvedUrlAsync(item.Id, request, cancellationToken);
             await LoadHistoryAsync(item.Id, cancellationToken);
             if (_pendingLogSent is { } logged && SelectedItem?.Id == item.Id)
             {
@@ -543,7 +561,7 @@ public sealed class RequestScreen : ITuiScreen
             },
             _filter, _splits, () => SelectedItem is not null,
             ModernPanelHelpers.Empty(() => "No request selected."),
-            new PanelModel(ModernPanelHelpers.Detail(() => SelectedItem is { } item ? BuildSummary(item) : null, _requestPreview.Root),
+            new PanelModel(ModernPanelHelpers.Detail(() => SelectedItem is { } item ? BuildModernSummary(item) : null, _requestPreview.Root),
                 ModernPanelHelpers.Title(_requestPreview.TabStrip!))
             {
                 TopRight = ModernPanelHelpers.ShortId(() => SelectedItem?.Id),
@@ -596,6 +614,67 @@ public sealed class RequestScreen : ITuiScreen
         }
 
         return StraumrSurfaceHelpers.Bar(BuildSummary(item), new TextBlock($" {item.Id.ToString()[..8]} ").Style(StraumrStyleService.TokenChip));
+    }
+
+    private Visual BuildModernSummary(RequestScreenItemModel item)
+    {
+        if (item.Request is not { } request)
+        {
+            return BuildSummary(item);
+        }
+
+        string display = RequestEditorStateModel.FromRequest(request).GetDisplayUri();
+        ResolvedUrlModel? resolved = _resolvedUrl.Value is { } model && model.RequestId == item.Id ? model : null;
+        (string text, StyledRun[] runs) = ReferenceUrlFormatting.Display(display, resolved?.Unresolved ?? []);
+        Visual url = new HStack(MethodBlock(request),
+                new Paragraph(text).Runs(runs).Wrap(false).Trimming(TextTrimming.EndEllipsis).HorizontalAlignment(Align.Stretch))
+            .Spacing(2);
+        if (resolved is null || resolved.Url == display)
+        {
+            return url;
+        }
+
+        return new VStack(url,
+                new HStack(new TextBlock(new string(' ', request.Method.Method.Length)),
+                        new TextBlock(SecretFormatting.Display(resolved.Url)).Style(StraumrStyleService.MutedText)
+                            .Trimming(TextTrimming.EndEllipsis).HorizontalAlignment(Align.Stretch))
+                    .Spacing(2))
+            .HorizontalAlignment(Align.Stretch);
+    }
+
+    private static Visual MethodBlock(StraumrRequest request) =>
+        new TextBlock(request.Method.Method).Style(HttpMethodFormatting.Style(request.Method)).MinWidth(request.Method.Method.Length);
+
+    private async Task LoadResolvedUrlAsync(Guid id, StraumrRequest request, CancellationToken cancellationToken)
+    {
+        if (_resolvedUrls.TryGetValue(id, out ResolvedUrlModel? cached))
+        {
+            _resolvedUrl.Value = cached;
+            return;
+        }
+
+        if (_workspace is not { } workspace)
+        {
+            return;
+        }
+
+        ResolvedUrlModel model;
+        try
+        {
+            (string url, IReadOnlyList<string> warnings) = await _requests.ResolveDisplayUrlAsync(workspace,
+                RequestEditorStateModel.FromRequest(request).GetDisplayUri(), true, cancellationToken);
+            model = new ResolvedUrlModel(id, url, ReferenceUrlFormatting.Unresolved(warnings));
+        }
+        catch (Exception exception) when (IsRecoverable(exception) || exception is UriFormatException or InvalidOperationException)
+        {
+            return;
+        }
+
+        _resolvedUrls[id] = model;
+        if (SelectedItem?.Id == id)
+        {
+            _resolvedUrl.Value = model;
+        }
     }
 
     private static Visual BuildSummary(RequestScreenItemModel item) =>
@@ -1211,7 +1290,9 @@ public sealed class RequestScreen : ITuiScreen
 
             logged = _log.Begin(SendLogKind.Request, workspace.Id, id, request.Name, request.Method.Method);
             RefreshLog();
-            StraumrResponse response = await _requests.SendAsync(workspace, request, cancellationToken: linked.Token);
+            _sendingId = id;
+            _sendProgress?.Reset();
+            StraumrResponse response = await _requests.SendAsync(workspace, request, cancellationToken: linked.Token, progress: _sendProgress);
             _log.Complete(logged.Value, (int?)response.StatusCode, response.Exception is not null, null, response.Duration, response.Sent);
             logged = null;
             _responses[(workspace.Id, id)] = response;
@@ -1241,6 +1322,8 @@ public sealed class RequestScreen : ITuiScreen
         }
         finally
         {
+            _sendingId = null;
+            _sendProgress?.Reset();
             RefreshLog();
             _sendCancellation.Dispose();
             _sendCancellation = null;

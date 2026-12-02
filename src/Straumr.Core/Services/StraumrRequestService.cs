@@ -186,12 +186,27 @@ public partial class StraumrRequestService(
             return (resolvedUrl, (IReadOnlyList<string>)warnings);
         });
 
+    public Task<(string ResolvedUrl, IReadOnlyList<string> Warnings)> ResolveDisplayUrlAsync(
+        StraumrWorkspaceEntry workspace,
+        string url,
+        bool keepSecrets,
+        CancellationToken cancellationToken = default) =>
+        InResolutionAsync(false, null, async () =>
+        {
+            _resolution.Value!.KeepSecretReferences = keepSecrets;
+            List<string> warnings = [];
+            Dictionary<string, string> resolved = new(StringComparer.Ordinal);
+            string resolvedUrl = await ResolveReferencesAsync(workspace, url, resolved, warnings, cancellationToken);
+            return (resolvedUrl, (IReadOnlyList<string>)warnings);
+        });
+
     public Task<StraumrResponse> SendAsync(
         StraumrWorkspaceEntry workspace,
         StraumrRequest request,
         SendOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        InResolutionAsync(true, options, () => SendTrackedAsync(workspace, request, true, cancellationToken));
+        CancellationToken cancellationToken = default,
+        IProgress<StraumrSendProgress>? progress = null) =>
+        InResolutionAsync(true, options, () => SendTrackedAsync(workspace, request, true, cancellationToken), progress);
 
     private async Task<StraumrResponse> SendCoreAsync(
         StraumrWorkspaceEntry workspace, StraumrRequest request, bool capture, CancellationToken cancellationToken)
@@ -218,6 +233,11 @@ public partial class StraumrRequestService(
                 case OAuth2Config oauth2 when auth.AutoRenewAuth:
                     {
                         bool tokenChanged = oauth2.Token is null || oauth2.Token.IsExpired;
+                        if (tokenChanged)
+                        {
+                            Report(StraumrSendProgress.FetchingToken(auth.Name));
+                        }
+
                         OAuth2Token token = await authService.EnsureTokenAsync(oauth2, cancellationToken);
                         oauth2.Token = token;
                         if (tokenChanged)
@@ -230,6 +250,7 @@ public partial class StraumrRequestService(
                     }
                 case CustomAuthConfig { CachedValue: null } custom:
                     {
+                        Report(StraumrSendProgress.FetchingToken(auth.Name));
                         await authService.ExecuteCustomAuthAsync(custom, cancellationToken);
                         ((CustomAuthConfig)auth.Config).CachedValue = custom.CachedValue;
                         await authService.SaveAsync(workspace, auth, cancellationToken);
@@ -239,13 +260,20 @@ public partial class StraumrRequestService(
         }
 
         using HttpClient client = httpClientFactory.CreateClient(StraumrHttpClientConstants.For(_resolution.Value!.Options));
+        IProgress<StraumrSendProgress>? progress = _resolution.Value.Chain.Count == 1 ? _resolution.Value.Progress : null;
 
+        progress?.Report(StraumrSendProgress.Sending);
         StraumrResponse response = await SendWithMetadataAsync(
-            client, resolvedRequest, resolvedAuthConfig, cancellationToken);
+            client, resolvedRequest, resolvedAuthConfig, cancellationToken, progress);
         response.Warnings = warnings;
 
         if (ShouldRetryAuth(auth, resolvedAuthConfig, response))
         {
+            if (resolvedAuthConfig is OAuth2Config or CustomAuthConfig)
+            {
+                Report(StraumrSendProgress.FetchingToken(auth!.Name));
+            }
+
             switch (resolvedAuthConfig)
             {
                 case BasicAuthConfig:
@@ -266,8 +294,9 @@ public partial class StraumrRequestService(
                     break;
             }
 
+            progress?.Report(StraumrSendProgress.Sending);
             response = await SendWithMetadataAsync(
-                client, resolvedRequest, resolvedAuthConfig, cancellationToken);
+                client, resolvedRequest, resolvedAuthConfig, cancellationToken, progress);
             response.Warnings = warnings;
         }
 
@@ -431,14 +460,15 @@ public partial class StraumrRequestService(
         HttpClient client,
         StraumrRequest request,
         StraumrAuthConfig? auth,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IProgress<StraumrSendProgress>? progress = null)
     {
         var networkRequest = request.ToHttpRequestMessage(auth);
         try
         {
             StraumrResponse response = await client
                 .SendAsync(networkRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-                .WithMetrics(cancellationToken);
+                .WithMetrics(cancellationToken, progress);
             PopulateRequestMetadata(response, networkRequest);
             return response;
         }

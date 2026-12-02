@@ -16,9 +16,11 @@ internal static class InFlightPulseHelpers
                 new InFlightElapsedLabel(label, clock))
             .Spacing(2);
 
-    private static Visual Modern(string label, Stopwatch clock) =>
+    public static Visual Modern(Func<string> label, Stopwatch clock) =>
         new HStack(
                 new Spinner().Style(StraumrStyleService.BusySpinner),
-                new InFlightElapsedLabel(label.ToLowerInvariant(), clock))
+                new InFlightElapsedLabel(label, clock))
             .Spacing(1);
+
+    private static Visual Modern(string label, Stopwatch clock) => Modern(() => label.ToLowerInvariant(), clock);
 }

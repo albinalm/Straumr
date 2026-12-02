@@ -5,16 +5,22 @@ namespace Straumr.Core.Extensions;
 
 public static class HttpExtensions
 {
+    private const int ProgressChunkSize = 81920;
+    private static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(100);
+
     public static async Task<StraumrResponse> WithMetrics(
         this Task<HttpResponseMessage> requestTask,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<StraumrSendProgress>? progress = null)
     {
         var stopwatch = Stopwatch.StartNew();
         try
         {
             using HttpResponseMessage response = await requestTask;
             TimeSpan timeToHeaders = stopwatch.Elapsed;
-            byte[] raw = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            byte[] raw = progress is null
+                ? await response.Content.ReadAsByteArrayAsync(cancellationToken)
+                : await ReadWithProgressAsync(response.Content, progress, cancellationToken);
             stopwatch.Stop();
             string body = DecodeBody(raw, response.Content.Headers.ContentType?.CharSet);
 
@@ -61,6 +67,30 @@ public static class HttpExtensions
                 StatusCode = null
             };
         }
+    }
+
+    private static async Task<byte[]> ReadWithProgressAsync(HttpContent content, IProgress<StraumrSendProgress> progress,
+        CancellationToken cancellationToken)
+    {
+        long? length = content.Headers.ContentLength;
+        progress.Report(StraumrSendProgress.ReceivingBody(0, length));
+        await using Stream stream = await content.ReadAsStreamAsync(cancellationToken);
+        using var buffer = new MemoryStream(length is > 0 and < int.MaxValue ? (int)length.Value : 0);
+        byte[] chunk = new byte[ProgressChunkSize];
+        long reported = Stopwatch.GetTimestamp();
+        int read;
+        while ((read = await stream.ReadAsync(chunk, cancellationToken)) > 0)
+        {
+            buffer.Write(chunk, 0, read);
+            if (Stopwatch.GetElapsedTime(reported) >= ProgressInterval)
+            {
+                reported = Stopwatch.GetTimestamp();
+                progress.Report(StraumrSendProgress.ReceivingBody(buffer.Length, length));
+            }
+        }
+
+        progress.Report(StraumrSendProgress.ReceivingBody(buffer.Length, length));
+        return buffer.ToArray();
     }
 
     private static string DecodeBody(byte[] raw, string? charset)

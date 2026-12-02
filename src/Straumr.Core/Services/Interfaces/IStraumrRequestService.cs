@@ -59,6 +59,12 @@ public interface IStraumrRequestService
         StraumrRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<(string ResolvedUrl, IReadOnlyList<string> Warnings)> ResolveDisplayUrlAsync(
+        StraumrWorkspaceEntry workspace,
+        string url,
+        bool keepSecrets,
+        CancellationToken cancellationToken = default);
+
     Task<RequestExportModel> ExportAsync(
         StraumrWorkspaceEntry workspace,
         StraumrRequest request,
@@ -70,7 +76,8 @@ public interface IStraumrRequestService
         StraumrWorkspaceEntry workspace,
         StraumrRequest request,
         SendOptions? options = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        IProgress<StraumrSendProgress>? progress = null);
 
     Task<string> SendAuthAsync(
         StraumrWorkspaceEntry workspace,
