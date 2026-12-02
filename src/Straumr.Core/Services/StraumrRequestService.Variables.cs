@@ -24,10 +24,11 @@ public partial class StraumrRequestService
             await ResolveVariableValueAsync(workspace, variable, true, [], cancellationToken);
             return await variableService.GetAsync(workspace, id, false, cancellationToken);
         });
-    private async Task<T> InResolutionAsync<T>(bool allowFetch, SendOptions? options, Func<Task<T>> action)
+    private async Task<T> InResolutionAsync<T>(bool allowFetch, SendOptions? options, Func<Task<T>> action,
+        IProgress<StraumrSendProgress>? progress = null)
     {
         RequestResolutionContext? previous = _resolution.Value;
-        _resolution.Value = new RequestResolutionContext(allowFetch, options);
+        _resolution.Value = new RequestResolutionContext(allowFetch, options, progress);
         try
         {
             return await action();
@@ -37,6 +38,7 @@ public partial class StraumrRequestService
             _resolution.Value = previous;
         }
     }
+    private void Report(StraumrSendProgress progress) => _resolution.Value?.Progress?.Report(progress);
     private void EnterResolution(string key, string label)
     {
         List<(string Key, string Label)> chain = _resolution.Value!.Chain;
@@ -106,6 +108,7 @@ public partial class StraumrRequestService
             string configuration = await VariableFingerprintAsync(workspace, variable, cancellationToken, false);
             StraumrRequest request = await GetAsync(workspace, source.RequestId, false, cancellationToken);
             context.Notices.Add($"Fetching variable '{variable.Name}' from request '{request.Name}' ({request.Id}).");
+            context.Progress?.Report(StraumrSendProgress.ResolvingVariable(variable.Name));
             StraumrResponse response = await SendTrackedAsync(workspace, request, false, cancellationToken);
             if (response.Exception is not null || response.StatusCode is not (>= HttpStatusCode.OK and < HttpStatusCode.MultipleChoices))
             {

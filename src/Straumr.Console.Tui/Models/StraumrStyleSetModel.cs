@@ -106,6 +106,7 @@ internal sealed class StraumrStyleSetModel
         CodeNote = MutedSurface(Muted);
         DiffAdded = Style.None.WithForeground(Green);
         DiffRemoved = Style.None.WithForeground(Red);
+        UnresolvedReference = Style.None.WithForeground(Red).AddTextStyle(TextStyle.Underline);
         CodeKeyText = PrimaryText with { Foreground = code.Key };
         CodePunctuationText = PrimaryText with { Foreground = code.Punctuation, TextStyle = MutedDecoration(code.Punctuation) };
 
@@ -407,6 +408,7 @@ internal sealed class StraumrStyleSetModel
     public Style CodeNote { get; }
     public Style DiffAdded { get; }
     public Style DiffRemoved { get; }
+    public Style UnresolvedReference { get; }
     public TextBlockStyle CodeKeyText { get; }
     public TextBlockStyle CodePunctuationText { get; }
     public CommandBarStyle CommandBar { get; }

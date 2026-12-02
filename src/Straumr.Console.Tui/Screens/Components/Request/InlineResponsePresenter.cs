@@ -12,12 +12,12 @@ internal sealed class InlineResponsePresenter : IResponsePresenter
     private readonly Action<string> _failed;
     private readonly State<Guid?> _sending = new(null);
 
-    public InlineResponsePresenter(Action<string> failed, Action focusResponse, Action changed)
+    public InlineResponsePresenter(Action<string> failed, Action focusResponse, Action changed, Func<string> label)
     {
         _failed = failed;
         _focusResponse = focusResponse;
         _changed = changed;
-        Progress = InFlightPulseHelpers.Create("sending", _clock);
+        Progress = InFlightPulseHelpers.Modern(label, _clock);
     }
 
     public bool IsOpen => false;

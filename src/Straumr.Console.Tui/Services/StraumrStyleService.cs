@@ -63,6 +63,7 @@ internal static class StraumrStyleService
     public static Style CodeNote => _set.CodeNote;
     public static Style DiffAdded => _set.DiffAdded;
     public static Style DiffRemoved => _set.DiffRemoved;
+    public static Style UnresolvedReference => _set.UnresolvedReference;
     public static TextBlockStyle CodeKeyText => _set.CodeKeyText;
     public static TextBlockStyle CodePunctuationText => _set.CodePunctuationText;
 
