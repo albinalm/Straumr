@@ -12,6 +12,7 @@ internal sealed class PaneSplit
 
     private readonly int _initial;
     private readonly State<GridLength> _second;
+    private readonly State<int> _tracked;
 
     public PaneSplit(int share)
     {
@@ -20,6 +21,7 @@ internal sealed class PaneSplit
         Share = share;
         _first = new State<GridLength>(GridLength.Star(share));
         _second = new State<GridLength>(GridLength.Star(100 - share));
+        _tracked = new State<int>(share);
     }
 
     public int Share { get; private set; }
@@ -27,6 +29,8 @@ internal sealed class PaneSplit
     public GridLength First => _first.Value;
 
     public GridLength Second => _second.Value;
+
+    public int TrackedShare => _tracked.Value;
 
     public event Action? Changed;
 
@@ -53,6 +57,7 @@ internal sealed class PaneSplit
         Share = share;
         _first.Value = GridLength.Star(share);
         _second.Value = GridLength.Star(100 - share);
+        _tracked.Value = share;
         Changed?.Invoke();
     }
 

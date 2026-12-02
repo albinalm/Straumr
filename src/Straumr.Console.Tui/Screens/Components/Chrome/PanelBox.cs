@@ -10,7 +10,7 @@ internal sealed class PanelBox
     private static readonly Thickness ContentInset = new(1, 0, 1, 0);
     private readonly PanelModel _model;
 
-    public PanelBox(int? number, PanelModel model)
+    public PanelBox(int? number, PanelModel model, Func<int>? total = null)
     {
         _model = model;
         Group group = new Group()
@@ -19,7 +19,7 @@ internal sealed class PanelBox
             .HorizontalAlignment(Align.Stretch)
             .VerticalAlignment(Align.Stretch);
         group.SetStyle(StraumrStyleService.Panel);
-        group.TopLeftText(Title(number, model.Title, group));
+        group.TopLeftText(Title(number, model.Title, group, total));
         if (model.TopRight is { } topRight)
         {
             TextBlock label = new TextBlock(() => topRight() ?? string.Empty).Style(StraumrStyleService.MutedText);
@@ -68,10 +68,10 @@ internal sealed class PanelBox
         return _model.Content.FocusInto();
     }
 
-    private static Visual Title(int? number, Visual title, Group group) =>
+    private static Visual Title(int? number, Visual title, Group group, Func<int>? total) =>
         number is { } index
             ? new HStack(
-                    new TextBlock($"[{index}]").Style(() => group.HasFocusWithin ? StraumrStyleService.AccentText : StraumrStyleService.MutedText),
+                    new TextBlock(() => total?.Invoke() is > 0 and var count ? $"[{index}/{count}]" : $"[{index}]").Style(() => group.HasFocusWithin ? StraumrStyleService.AccentText : StraumrStyleService.MutedText),
                     title)
                 .Spacing(1)
             : title;
