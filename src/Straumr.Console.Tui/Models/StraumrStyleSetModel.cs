@@ -285,6 +285,14 @@ internal sealed class StraumrStyleSetModel
             BackgroundStyle = Style.None.WithBackground(Background)
         };
 
+        Panel = GroupStyle.Rounded with
+        {
+            BorderCellStyle = MutedSurface(Border).WithBackground(Background),
+            FocusedBorderCellStyle = Style.None.WithForeground(Accent).WithBackground(Background),
+            LabelBackgroundStyle = Style.None.WithBackground(Background),
+            BackgroundStyle = Style.None.WithBackground(Background)
+        };
+
         RequestPulse = !chrome.Motion.Spinner ? Still("RequestPulse", "●") : new SpinnerStyle("RequestPulse", TimeSpan.FromMilliseconds(80), "●···········", "·●··········", "··●·········", "···●········", "····●·······", "·····●······",
                 "······●·····", "·······●····", "········●···", "·········●··", "··········●·", "···········●", "··········●·", "·········●··", "········●···", "·······●····",
                 "······●·····", "·····●······", "····●·······", "···●········", "··●·········", "·●··········")
@@ -418,6 +426,7 @@ internal sealed class StraumrStyleSetModel
     public DialogStyle Dialog { get; }
     public DialogStyle ScreenDialog { get; }
     public GroupStyle WindowGroup { get; }
+    public GroupStyle Panel { get; }
     public SpinnerStyle RequestPulse { get; }
     public SpinnerStyle LoadingSpinner { get; }
     public SpinnerStyle BusySpinner { get; }

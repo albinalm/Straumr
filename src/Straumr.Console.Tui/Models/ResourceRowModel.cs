@@ -8,4 +8,5 @@ public sealed record ResourceRowModel(
     bool IsCurrent = false,
     bool IsBroken = false,
     ResourceTokenModel? LeadingToken = null,
-    ResourceTokenModel? TrailingToken = null);
+    ResourceTokenModel? TrailingToken = null,
+    bool InFlight = false);

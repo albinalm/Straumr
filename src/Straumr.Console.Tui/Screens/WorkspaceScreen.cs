@@ -145,14 +145,30 @@ public sealed class WorkspaceScreen : ITuiScreen
             ApplyFilter,
             () => _loadState.Value == WorkspaceLoadState.Loaded ? _workspaceList : null);
 
-        Root = ResourceScreenLayoutHelpers.Create(
-            "Workspaces",
-            FilterCount,
-            _filter,
-            _splits,
-            BuildListContent,
-            BuildDetailHead,
-            BuildDetailSections);
+        Root = StraumrStyleService.IsModern
+            ? ModernPanelHelpers.Screen(
+                ModernPanelHelpers.List("Workspaces", FilterCount, _filter, BuildListContent),
+                _filter, _splits, () => SelectedItem is not null,
+                ModernPanelHelpers.Empty(() => "No workspace selected."),
+                new PanelModel(ModernPanelHelpers.Detail(() => SelectedItem is { } item ? BuildDetailSummary(item) : null,
+                        new ComputedVisual(() => SelectedItem is { } item ? BuildDetailFields(item) : new Padder()), false),
+                    ModernPanelHelpers.Title("Details"))
+                {
+                    TopRight = () => SelectedItem?.ShortId,
+                    Height = GridLength.Auto
+                },
+                new PanelModel(new ComputedVisual(() => SelectedItem is { IsCorrupt: true } ? RequestsUnavailable() : BuildRequestsPane())
+                        .HorizontalAlignment(Align.Stretch)
+                        .VerticalAlignment(Align.Stretch),
+                    ModernPanelHelpers.Title("Recent requests")))
+            : ResourceScreenLayoutHelpers.Create(
+                "Workspaces",
+                FilterCount,
+                _filter,
+                _splits,
+                BuildListContent,
+                BuildDetailHead,
+                BuildDetailSections);
 
         PromptCommands =
         [
@@ -389,16 +405,21 @@ public sealed class WorkspaceScreen : ITuiScreen
             return new TextBlock("No workspace selected.").Style(StraumrStyleService.MutedText);
         }
 
+        return StraumrSurfaceHelpers.Bar(
+            BuildDetailSummary(item),
+            new TextBlock($" {item.ShortId} ").Style(StraumrStyleService.TokenChip));
+    }
+
+    private Visual BuildDetailSummary(WorkspaceScreenItemModel item)
+    {
         if (item.IsCorrupt)
         {
-            return StraumrSurfaceHelpers.Bar(
-                new HStack(
-                        new TextBlock(item.Name).Style(StraumrStyleService.RedText),
-                        new TextBlock("cannot be read")
-                            .Style(StraumrStyleService.RedText)
-                            .Trimming(TextTrimming.EndEllipsis))
-                    .Spacing(2),
-                new TextBlock($" {item.ShortId} ").Style(StraumrStyleService.TokenChip));
+            return new HStack(
+                    new TextBlock(item.Name).Style(StraumrStyleService.RedText),
+                    new TextBlock("cannot be read")
+                        .Style(StraumrStyleService.RedText)
+                        .Trimming(TextTrimming.EndEllipsis))
+                .Spacing(2);
         }
 
         StraumrWorkspace workspace = item.Workspace;
@@ -408,16 +429,14 @@ public sealed class WorkspaceScreen : ITuiScreen
         string status = _activationErrorMessage.Value is null
             ? $"last accessed {TimestampFormatting.Relative(lastAccessed)}"
             : $"activation failed: {_activationErrorMessage.Value}";
-        return StraumrSurfaceHelpers.Bar(
-            new HStack(
-                    new TextBlock(workspace.Name).Style(StraumrStyleService.PrimaryText),
-                    new TextBlock(status)
-                        .Style(_activationErrorMessage.Value is null
-                            ? StraumrStyleService.MutedText
-                            : StraumrStyleService.RedText)
-                        .Trimming(TextTrimming.EndEllipsis))
-                .Spacing(2),
-            new TextBlock($" {item.ShortId} ").Style(StraumrStyleService.TokenChip));
+        return new HStack(
+                new TextBlock(workspace.Name).Style(StraumrStyleService.PrimaryText),
+                new TextBlock(status)
+                    .Style(_activationErrorMessage.Value is null
+                        ? StraumrStyleService.MutedText
+                        : StraumrStyleService.RedText)
+                    .Trimming(TextTrimming.EndEllipsis))
+            .Spacing(2);
     }
 
     private Visual BuildDetailSections()
@@ -433,25 +452,40 @@ public sealed class WorkspaceScreen : ITuiScreen
             return BuildCorruptSections(item.DisplayPath, item.Corruption);
         }
 
+        return ResourceScreenLayoutHelpers.TwoPaneSections(
+            _splits,
+            "Details",
+            ResourceScreenLayoutHelpers.Pane(BuildDetailFields(item)),
+            "Requests",
+            ResourceScreenLayoutHelpers.Pane(BuildRequestsPane()));
+    }
+
+    private static Visual BuildDetailFields(WorkspaceScreenItemModel item)
+    {
+        if (item.IsCorrupt)
+        {
+            return BuildCorruptDetails(item.DisplayPath, item.Corruption);
+        }
+
         StraumrWorkspace workspace = item.Workspace;
-        Visual fields = FieldListHelpers.Create(
+        return FieldListHelpers.Create(
             ("Path", FieldListHelpers.Wrapped(item.DisplayPath)),
             ("Requests", FieldListHelpers.Count(workspace.Requests.Count)),
             ("Auths", FieldListHelpers.Count(workspace.Auths.Count)),
             ("Variables", FieldListHelpers.Count(workspace.Variables.Count)),
             ("Modified", FieldListHelpers.Text(TimestampFormatting.Absolute(workspace.Modified))));
-
-        return ResourceScreenLayoutHelpers.TwoPaneSections(
-            _splits,
-            "Details",
-            ResourceScreenLayoutHelpers.Pane(fields),
-            "Requests",
-            ResourceScreenLayoutHelpers.Pane(BuildRequestsPane()));
     }
 
-    private Visual BuildCorruptSections(string displayPath, string problem)
-    {
-        Visual details = new VStack(
+    private Visual BuildCorruptSections(string displayPath, string problem) =>
+        ResourceScreenLayoutHelpers.TwoPaneSections(
+            _splits,
+            "Details",
+            ResourceScreenLayoutHelpers.Pane(BuildCorruptDetails(displayPath, problem)),
+            "Requests",
+            ResourceScreenLayoutHelpers.Pane(RequestsUnavailable()));
+
+    private static Visual BuildCorruptDetails(string displayPath, string problem) =>
+        new VStack(
                 FieldListHelpers.Create(
                     ("Path", FieldListHelpers.Wrapped(displayPath)),
                     ("Problem", FieldListHelpers.Problem(problem))),
@@ -462,16 +496,11 @@ public sealed class WorkspaceScreen : ITuiScreen
             .Spacing(1)
             .HorizontalAlignment(Align.Stretch);
 
-        return ResourceScreenLayoutHelpers.TwoPaneSections(
-            _splits,
-            "Details",
-            ResourceScreenLayoutHelpers.Pane(details),
-            "Requests",
-            ResourceScreenLayoutHelpers.Pane(ResourceScreenLayoutHelpers.Message(
-                new TextBlock("Unavailable until the file is valid.")
-                    .Style(StraumrStyleService.MutedText)
-                    .Wrap(true))));
-    }
+    private static Visual RequestsUnavailable() =>
+        ResourceScreenLayoutHelpers.Message(
+            new TextBlock("Unavailable until the file is valid.")
+                .Style(StraumrStyleService.MutedText)
+                .Wrap(true));
 
     private Visual BuildRequestsPane() =>
         _requestLoadState.Value switch

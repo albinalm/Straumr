@@ -13,9 +13,9 @@ internal sealed class PreviewPane
     private readonly State<string>[] _text;
     private readonly Visual[] _views;
 
-    public PreviewPane(params PreviewPanePageModel[] pages) : this(false, false, pages) { }
+    public PreviewPane(params PreviewPanePageModel[] pages) : this(false, false, false, pages) { }
 
-    private PreviewPane(bool wrap, bool tabsOnRule, PreviewPanePageModel[] pages)
+    private PreviewPane(bool wrap, bool tabsOnRule, bool tabsInBorder, PreviewPanePageModel[] pages)
     {
         _text = pages.Select(_ => new State<string>(string.Empty)).ToArray();
         _highlighters = pages.Select(_ => new State<Func<string, StyledRun[]>?>(null)).ToArray();
@@ -41,10 +41,15 @@ internal sealed class PreviewPane
             _focus[page] = () => scroller;
         }
 
-        _paged = new PagedPane(
+        _paged = new PagedPane(!tabsInBorder,
             pages.Select((page, index) =>
                 new PagedPanePageModel(page.Title, _views[index], _focus[index])).ToArray());
-        if (tabsOnRule)
+        if (tabsInBorder)
+        {
+            Root = _paged.Root;
+            TabStrip = _paged.TabStrip;
+        }
+        else if (tabsOnRule)
         {
             Root = _paged.Root;
             TabRule = _paged.TabRule;
@@ -54,7 +59,7 @@ internal sealed class PreviewPane
             Root = new Grid()
                 .Columns(new ColumnDefinition { Width = GridLength.Star() })
                 .Rows(new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Star() })
-                .Cell(_paged.TabRule, 0, 0)
+                .Cell(_paged.TabRule!, 0, 0)
                 .Cell(_paged.Root, 1, 0)
                 .HorizontalAlignment(Align.Stretch).VerticalAlignment(Align.Stretch);
         }
@@ -64,11 +69,17 @@ internal sealed class PreviewPane
 
     public JunctionRule? TabRule { get; }
 
+    public Visual? TabStrip { get; }
+
     public Visual FocusTarget => _focus[Math.Clamp(SelectedPage, 0, _focus.Length - 1)]();
 
     private int SelectedPage => _paged.SelectedPage;
 
-    public static PreviewPane OnRule(bool wrap, params PreviewPanePageModel[] pages) => new(wrap, true, pages);
+    public static PreviewPane OnRule(bool wrap, params PreviewPanePageModel[] pages) => new(wrap, true, false, pages);
+
+    public static PreviewPane InBorder(params PreviewPanePageModel[] pages) => new(false, false, true, pages);
+
+    public void Select(int index) => _paged.Select(index);
 
     public Visual Page(int index) => _views[index];
 

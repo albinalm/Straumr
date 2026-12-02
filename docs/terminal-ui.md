@@ -37,11 +37,14 @@ The terminal UI has two layouts, and the theme picks one.
 **v2**, the default, is the modern one:
 
 - **No header.** The screen starts with content; there is no title row and no outer frame.
-- **Section titles.** Uppercase, with a rule that lights up in the accent colour while that section has focus.
+- **Panels.** Every panel is a rounded box with a number in its border: `[1]` is the list, `[2]` and `[3]` the details. The border of the panel that has focus turns the accent colour. Tabs, counts, the selected item's id and the response status sit in the border, so they cost no rows. `1`–`4` (`Alt+1`–`Alt+4` outside vim) jump to a panel.
+- **Requests.** `[2]` is the request — **Body**, **Headers**, **Params**, **Auth** and **Refs** (its variables and secrets) — under its method and URL. `[3]` is the response.
+- **Auths.** `[2]` holds **Config**, **Refs** and **Used by**; `[3]` is the credential.
+- **Editors.** One full-height box with the editor's tabs in its border and the save state in the top-right corner.
 - **Status line.** At the bottom: `workspace › screen`, then every key for whatever has focus, over as many lines as it needs. Messages take the keys' place for a few seconds, with a green or red dot.
 - **Command prompt.** `:` opens it on the status line, in place of the keys.
-- **Requests.** Each request in the list carries a coloured dot and the status code of its last response: green for 2xx, violet for 3xx, amber for 4xx, red for 5xx or a failed send. The divider above the response has the same dot.
-- **Sending.** While a request is in flight, a braille spinner turns and the seconds count up.
+- **Status dots.** Each request in the list carries a coloured dot and the status code of its last response: green for 2xx, violet for 3xx, amber for 4xx, red for 5xx or a failed send. The response panel's border has the same dot.
+- **Sending in place.** A send fills the response panel; nothing opens over the screen and focus stays where it was. While the request is in flight its list row and the response panel's border show a braille spinner and the seconds counting up, and `Escape` cancels it. When it lands, the border reads `● 200 OK · 142 ms · 3.1 KB` and the dot pulses once. `v` and `:view` move focus to the response.
 - **Frames.** Dialogs, dropdowns and menus have rounded corners.
 
 **v1** is the classic layout: a framed window, `{straumr}` and the active workspace in the header, filled section chips, and every key listed along the bottom.

@@ -76,19 +76,7 @@ public sealed class SecretScreen : ITuiScreen
 
         _secretView = new ScrollableContent(new ComputedVisual(BuildSecret));
         _referencesView = new ScrollableContent(new ComputedVisual(BuildReferences));
-        Visual sections = ResourceScreenLayoutHelpers.TwoPaneSections(_splits,
-            "Secret", ResourceScreenLayoutHelpers.Pane(_secretView),
-            "Known references", ResourceScreenLayoutHelpers.Pane(_referencesView));
-        Visual listView = ResourceScreenLayoutHelpers.Scrollable(_list);
-        Root = ResourceScreenLayoutHelpers.Create("Secrets",
-            () => _query.Value.Length == 0 ? _count.Value.ToString() : $"{_matchCount.Value}/{_count.Value}",
-            _filter, _splits,
-            () => _loading.Value
-                ? ResourceScreenLayoutHelpers.Message(new HStack(new Spinner(),
-                    new TextBlock("Loading secrets…").Style(StraumrStyleService.MutedText)).Spacing(1))
-                : listView,
-            BuildHead,
-            () => SelectedItem is null ? ResourceScreenLayoutHelpers.EmptySections() : sections);
+        Root = StraumrStyleService.IsModern ? BuildModernLayout() : BuildClassicLayout();
 
         PromptCommands =
         [
@@ -246,6 +234,45 @@ public sealed class SecretScreen : ITuiScreen
         }
     }
 
+    private Visual BuildClassicLayout()
+    {
+        Visual sections = ResourceScreenLayoutHelpers.TwoPaneSections(_splits,
+            "Secret", ResourceScreenLayoutHelpers.Pane(_secretView),
+            "Known references", ResourceScreenLayoutHelpers.Pane(_referencesView));
+        Visual listView = ResourceScreenLayoutHelpers.Scrollable(_list);
+        return ResourceScreenLayoutHelpers.Create("Secrets",
+            () => _query.Value.Length == 0 ? _count.Value.ToString() : $"{_matchCount.Value}/{_count.Value}",
+            _filter, _splits,
+            () => _loading.Value
+                ? ResourceScreenLayoutHelpers.Message(new HStack(new Spinner(),
+                    new TextBlock("Loading secrets…").Style(StraumrStyleService.MutedText)).Spacing(1))
+                : listView,
+            BuildHead,
+            () => SelectedItem is null ? ResourceScreenLayoutHelpers.EmptySections() : sections);
+    }
+
+    private Visual BuildModernLayout()
+    {
+        Visual listView = ResourceScreenLayoutHelpers.Scrollable(_list);
+        return ModernPanelHelpers.Screen(
+            ModernPanelHelpers.List("Secrets", ListCount, _filter,
+                () => _loading.Value
+                    ? ResourceScreenLayoutHelpers.Message(new HStack(new Spinner(),
+                        new TextBlock("Loading secrets…").Style(StraumrStyleService.MutedText)).Spacing(1))
+                    : listView),
+            _filter, _splits, () => SelectedItem is not null,
+            ModernPanelHelpers.Empty(() => "No secret selected."),
+            new PanelModel(ModernPanelHelpers.Detail(() => SelectedItem is { } item ? BuildSummary(item) : null, _secretView, false),
+                ModernPanelHelpers.Title("Secret"))
+            {
+                TopRight = ModernPanelHelpers.ShortId(() => SelectedItem?.Id),
+                Height = GridLength.Auto
+            },
+            new PanelModel(_referencesView, ModernPanelHelpers.Title("Known references")));
+    }
+
+    private string ListCount() => _query.Value.Length == 0 ? _count.Value.ToString() : $"{_matchCount.Value}/{_count.Value}";
+
     private Visual BuildHead()
     {
         if (SelectedItem is not { } item)
@@ -254,7 +281,12 @@ public sealed class SecretScreen : ITuiScreen
                 .Trimming(TextTrimming.EndEllipsis);
         }
 
-        Visual summary = item.IsBroken
+        return StraumrSurfaceHelpers.Bar(BuildSummary(item),
+            new TextBlock($" {item.Id.ToString()[..8]} ").Style(StraumrStyleService.TokenChip));
+    }
+
+    private static Visual BuildSummary(SecretScreenItemModel item) =>
+        item.IsBroken
             ? new TextBlock($"{item.Name} · cannot be read").Style(StraumrStyleService.RedText)
                 .Trimming(TextTrimming.EndEllipsis)
             : new HStack(
@@ -263,9 +295,6 @@ public sealed class SecretScreen : ITuiScreen
                     new TextBlock("Global secret").Style(StraumrStyleService.MutedText)
                         .Trimming(TextTrimming.EndEllipsis).HorizontalAlignment(Align.Stretch))
                 .Spacing(2).HorizontalAlignment(Align.Stretch);
-        return StraumrSurfaceHelpers.Bar(summary,
-            new TextBlock($" {item.Id.ToString()[..8]} ").Style(StraumrStyleService.TokenChip));
-    }
 
     private Visual BuildSecret()
     {

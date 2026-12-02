@@ -64,7 +64,7 @@ internal static class ResourceScreenLayoutHelpers
         layout.AddCommand(ResizeCommand("Down", () => splits.Stack.Move(1), Stacked));
     }
 
-    private static Command ResizeCommand(
+    internal static Command ResizeCommand(
         string direction,
         Action execute,
         Func<bool> available,
