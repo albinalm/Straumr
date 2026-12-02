@@ -25,7 +25,6 @@ internal sealed class RequestResponseView
     private readonly State<bool> _noticeError = new(false);
     private readonly PreviewPane _preview;
     private readonly State<bool> _sending = new(true);
-    private readonly NetworkView? _network;
     private readonly HeadersView _sent;
     private readonly State<string> _summary = new(string.Empty);
     private bool _focused;
@@ -39,11 +38,10 @@ internal sealed class RequestResponseView
     {
         _headers = new HeadersView(Notice);
         _sent = new HeadersView(Notice);
-        _network = StraumrStyleService.IsModern ? new NetworkView(WaitingForMeasurements) : null;
         _preview = PreviewPane.OnRule(true, PreviewPanePageModel.Text("Body"),
             PreviewPanePageModel.Custom("Headers", _headers.Root, () => _headers.FocusTarget),
             PreviewPanePageModel.Custom("Sent headers", _sent.Root, () => _sent.FocusTarget),
-            _network is { } network ? PreviewPanePageModel.Custom("Network", network.Root, () => network.Root) : PreviewPanePageModel.Text("Network"));
+            PreviewPanePageModel.Text("Network"));
         _configured = request.Headers;
         _body = new BodyPreviewService(_preview, Notice, options, false, openBody);
         ShowWaiting();
@@ -55,7 +53,7 @@ internal sealed class RequestResponseView
                 new RowDefinition { Height = GridLength.Star() }, new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition { Height = GridLength.Auto })
             .Cell(StraumrHeaderHelpers.Create(() => SecretFormatting.Display(request.Name), () => workspaceName), 0, 0)
-            .Cell(StraumrSurfaceHelpers.HorizontalDivider(), 1, 0)
+            .Cell(StraumrSurfaceHelpers.HeaderDivider(), 1, 0)
             .Cell(BuildBar(request), 2, 0)
             .Cell(_preview.TabRule!, 3, 0)
             .Cell(ResourceScreenLayoutHelpers.Pane(_preview.Root), 4, 0)
@@ -149,7 +147,6 @@ internal sealed class RequestResponseView
         _headers.SetMessage("Waiting for response headers…");
         _sent.SetMessage("The headers sent will appear when the request completes.");
         _preview.SetPageText(NetworkPage, WaitingForMeasurements);
-        _network?.SetMessage(WaitingForMeasurements);
     }
 
     private void FocusBody()
@@ -216,7 +213,6 @@ internal sealed class RequestResponseView
         }
 
         _preview.SetPageText(NetworkPage, network.ToString());
-        _network?.SetResponse(response, cached ? null : _clock.Elapsed);
         _headers.SetHeaders(HeaderFormatting.Rows(response.ResponseHeaders));
         _sent.SetHeaders(HeaderFormatting.Sent(response.RequestHeaders, _configured), HeaderFormatting.NotRecorded);
         _body.SetBody(response.Content, HeaderFormatting.ContentType(response.ResponseHeaders));
@@ -245,13 +241,11 @@ internal sealed class RequestResponseView
         _headers.SetMessage("No response headers.");
         _sent.SetMessage("The request did not go out.");
         _preview.SetPageText(NetworkPage, $"{measurements}\n\n{message}");
-        _network?.SetFailure(summary, detail, _clock.Elapsed);
     }
 
     private Visual BuildBar(StraumrRequest request)
     {
-        Visual pulse = InFlightPulseHelpers.Create("IN FLIGHT", _clock,
-            hint: () => $"{TuiKeybindHelpers.Hint("Response.Cancel")} to cancel");
+        Visual pulse = InFlightPulseHelpers.Create("IN FLIGHT", _clock);
         Visual summary = new TextBlock(() => _summary.Value)
             .Style(() => _failed.Value ? StraumrStyleService.RedText : StraumrStyleService.MutedBrightText)
             .Trimming(TextTrimming.EndEllipsis);

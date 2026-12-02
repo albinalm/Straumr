@@ -1,6 +1,5 @@
 using Straumr.Console.Tui.Screens.Components.Shared;
 using XenoAtom.Terminal.UI;
-using XenoAtom.Terminal.UI.Commands;
 using XenoAtom.Terminal.UI.Controls;
 using XenoAtom.Terminal.UI.Styling;
 
@@ -8,18 +7,14 @@ namespace Straumr.Console.Tui.Helpers;
 
 internal static class StraumrFooterHelpers
 {
-    public const string ShortcutsCommandId = "Straumr.Shortcuts";
-    private const string LocationGlyph = "⏵⏵";
     private const string Separator = "›";
-    private static readonly State<bool> Expanded = new(false);
 
     public static Visual Create(
         Func<IReadOnlyList<(string Text, TextBlockStyle Style)>> location,
         Func<string?> notice,
         Func<TextBlockStyle> noticeStyle,
         Visual? prompt = null,
-        Func<bool>? promptOpen = null,
-        string[]? compactHintPriority = null)
+        Func<bool>? promptOpen = null)
     {
         Func<bool> open = promptOpen ?? (() => false);
         Visual noticeText = new TextBlock(() => notice() ?? string.Empty)
@@ -27,31 +22,35 @@ internal static class StraumrFooterHelpers
             .Trimming(TextTrimming.EndEllipsis)
             .HorizontalAlignment(Align.Stretch);
 
-        if (!StraumrStyleService.IsModern)
-        {
-            ZStack classic = new ZStack(
-                    StraumrSurfaceHelpers.Inset(new HintBar().Style(StraumrStyleService.CommandBar), StraumrSurfaceHelpers.RowInset)
-                        .IsVisible(() => !open() && notice() is null),
-                    StraumrSurfaceHelpers.Inset(noticeText, StraumrSurfaceHelpers.RowInset)
-                        .IsVisible(() => !open() && notice() is not null))
-                .HorizontalAlignment(Align.Stretch);
-            if (prompt is not null)
-            {
-                classic.Add(prompt);
-            }
+        return StraumrStyleService.IsModern
+            ? Modern(location, notice, noticeStyle, noticeText, prompt, open)
+            : Classic(notice, noticeText, prompt, open);
+    }
 
-            return classic;
+    private static Visual Classic(Func<string?> notice, Visual noticeText, Visual? prompt, Func<bool> open)
+    {
+        ZStack classic = new ZStack(
+                StraumrSurfaceHelpers.Inset(new HintBar().Style(StraumrStyleService.CommandBar), StraumrSurfaceHelpers.RowInset)
+                    .IsVisible(() => !open() && notice() is null),
+                StraumrSurfaceHelpers.Inset(noticeText, StraumrSurfaceHelpers.RowInset)
+                    .IsVisible(() => !open() && notice() is not null))
+            .HorizontalAlignment(Align.Stretch);
+        if (prompt is not null)
+        {
+            classic.Add(prompt);
         }
 
-        HintBar full = new HintBar().Style(StraumrStyleService.CommandBar);
-        HintBar compact = new HintBar
-        {
-            MaxRows = 1,
-            PreferredCommandIds = compactHintPriority ?? [],
-            MoreKey = () => Key(),
-            MoreLabel = "more"
-        }.Style(StraumrStyleService.CommandBar);
+        return classic;
+    }
 
+    private static Visual Modern(
+        Func<IReadOnlyList<(string Text, TextBlockStyle Style)>> location,
+        Func<string?> notice,
+        Func<TextBlockStyle> noticeStyle,
+        Visual noticeText,
+        Visual? prompt,
+        Func<bool> open)
+    {
         Visual toast = new HStack(
                 new PulseDot(noticeStyle, notice),
                 noticeText)
@@ -59,11 +58,8 @@ internal static class StraumrFooterHelpers
             .HorizontalAlignment(Align.Stretch);
 
         Visual right = new ZStack(
-                compact.IsVisible(() => !Expanded.Value && notice() is null),
-                toast.IsVisible(() => notice() is not null),
-                new TextBlock(() => Key() is { } key ? $"{key} hide keys" : string.Empty)
-                    .Style(StraumrStyleService.MutedText)
-                    .IsVisible(() => Expanded.Value && notice() is null))
+                new HintBar().Style(StraumrStyleService.CommandBar).IsVisible(() => notice() is null),
+                toast.IsVisible(() => notice() is not null))
             .HorizontalAlignment(Align.Stretch);
 
         Visual status = new Grid()
@@ -76,41 +72,20 @@ internal static class StraumrFooterHelpers
             .Cell(right, 0, 1)
             .HorizontalAlignment(Align.Stretch);
 
-        VStack modern = new VStack(
-                StraumrSurfaceHelpers.Inset(full, StraumrSurfaceHelpers.RowInset)
-                    .IsVisible(() => Expanded.Value && !open()))
+        ZStack modern = new ZStack(
+                StraumrSurfaceHelpers.Inset(status, StraumrSurfaceHelpers.RowInset).IsVisible(() => !open()))
             .HorizontalAlignment(Align.Stretch);
         if (prompt is not null)
         {
-            var frame = new Border(prompt);
-            frame.SetStyle(StraumrStyleService.PromptFrame);
-            modern.Add(frame.HorizontalAlignment(Align.Stretch).IsVisible(open));
+            modern.Add(prompt);
         }
 
-        modern.Add(StraumrSurfaceHelpers.Inset(status, StraumrSurfaceHelpers.RowInset));
         return modern;
     }
 
-    public static Command ShortcutsCommand(Func<bool> available) =>
-        new()
-        {
-            Id = ShortcutsCommandId,
-            LabelMarkup = "Keys",
-            Gesture = TuiKeybindHelpers.Get(ShortcutsCommandId),
-            Importance = CommandImportance.Tertiary,
-            Presentation = CommandPresentation.None,
-            CanExecute = _ => StraumrStyleService.IsModern && available(),
-            IsVisible = _ => StraumrStyleService.IsModern && available(),
-            ConsumesGestureWhenUnavailable = false,
-            Execute = _ => Expanded.Value = !Expanded.Value
-        };
-
-    private static string? Key() =>
-        TuiKeybindHelpers.Get(ShortcutsCommandId) is null ? null : TuiKeybindHelpers.Hint(ShortcutsCommandId);
-
     private static Visual Location(IReadOnlyList<(string Text, TextBlockStyle Style)> parts)
     {
-        HStack line = new HStack(new TextBlock(LocationGlyph).Style(StraumrStyleService.AccentText)).Spacing(1);
+        HStack line = new HStack().Spacing(1);
         for (int index = 0; index < parts.Count; index++)
         {
             if (index > 0)

@@ -7,11 +7,18 @@ namespace Straumr.Console.Tui.Helpers;
 
 internal static class InFlightPulseHelpers
 {
-    public static Visual Create(string label, Stopwatch clock, IReadOnlyList<string>? verbs = null, Func<string?>? hint = null) =>
-        StraumrStyleService.IsModern
-            ? new FlowerSpinner(verbs ?? FlowerSpinner.SendVerbs, clock, hint)
-            : new HStack(
+    public static Visual Create(string label, Stopwatch clock) =>
+        StraumrStyleService.IsModern ? Modern(label, clock) : Classic(label, clock);
+
+    private static Visual Classic(string label, Stopwatch clock) =>
+        new HStack(
                 new Spinner().Style(StraumrStyleService.RequestPulse),
                 new InFlightElapsedLabel(label, clock))
             .Spacing(2);
+
+    private static Visual Modern(string label, Stopwatch clock) =>
+        new HStack(
+                new Spinner().Style(StraumrStyleService.BusySpinner),
+                new InFlightElapsedLabel(label.ToLowerInvariant(), clock))
+            .Spacing(1);
 }

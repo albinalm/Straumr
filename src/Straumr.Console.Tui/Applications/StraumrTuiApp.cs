@@ -112,8 +112,7 @@ public sealed class StraumrTuiApp
             () => _message.Value.Message,
             () => _message.Value.IsError ? StraumrStyleService.RedText : StraumrStyleService.MutedText,
             _prompt.Root,
-            () => _prompt.IsOpen,
-            compactHintPriority: [PreviousPaneCommandId, PreviousPaneCommandId + "Alternate", NextPaneCommandId, NextPaneCommandId + "Alternate"]);
+            () => _prompt.IsOpen);
 
         Grid shell = new Grid()
             .Columns(new ColumnDefinition { Width = GridLength.Star() })
@@ -124,7 +123,7 @@ public sealed class StraumrTuiApp
                 new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition { Height = GridLength.Auto })
             .Cell(StraumrHeaderHelpers.Create(_currentScreen, _activeWorkspaceName, BuildScreenMenu), 0, 0)
-            .Cell(StraumrSurfaceHelpers.HorizontalDivider(), 1, 0)
+            .Cell(StraumrSurfaceHelpers.HeaderDivider(), 1, 0)
             .Cell(new ZStack(_screens.Values.Select(screen => screen.Root).ToArray())
                 .HorizontalAlignment(Align.Stretch)
                 .VerticalAlignment(Align.Stretch), 2, 0)
@@ -778,7 +777,6 @@ public sealed class StraumrTuiApp
         }
 
         app.AddGlobalCommand(BuildInterruptCommand());
-        app.AddGlobalCommand(StraumrFooterHelpers.ShortcutsCommand(() => !_quickStart.Active && !_prompt.IsOpen && !IsTyping));
 
         if (_focusOnAttach is not { } focusTarget)
         {

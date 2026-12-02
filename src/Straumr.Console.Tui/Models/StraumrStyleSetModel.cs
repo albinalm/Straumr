@@ -18,9 +18,7 @@ internal sealed class StraumrStyleSetModel
     private readonly TextBlockStyle _put;
 
     private readonly bool _selectionInverts;
-    private readonly bool _rampBlends;
 
-    private static readonly string[] FlowerFrames = ["·", "✢", "✳", "✶", "✻", "✽", "✽", "✻", "✶", "✳", "✢", "·"];
     private static readonly Rune BlankRune = new(' ');
     private static readonly LineGlyphs BlankGlyphs = new(BlankRune, BlankRune, BlankRune, BlankRune, BlankRune, BlankRune,
         BlankRune, BlankRune, BlankRune, BlankRune, BlankRune);
@@ -30,7 +28,6 @@ internal sealed class StraumrStyleSetModel
         Palette = palette;
         Chrome = chrome;
         _selectionInverts = palette.SelectionInverts;
-        _rampBlends = chrome.Ramp.All(color => color.IsRgbLike);
         bool modern = chrome.Layout == StraumrLayoutKind.V2;
         FrameworkTheme = palette.Background.Kind == ColorKind.Default
             ? new Theme
@@ -87,7 +84,6 @@ internal sealed class StraumrStyleSetModel
         RedBrightText = PrimaryText with { Foreground = RedBright };
         PurpleText = PrimaryText with { Foreground = Purple };
         BrandText = PrimaryText with { Foreground = Brand };
-        SectionText = PrimaryText with { Foreground = palette.Section, TextStyle = TextStyle.Bold };
         FocusedSectionText = PrimaryText with { Foreground = Accent, TextStyle = TextStyle.Bold };
         IdleSectionText = PrimaryText with { Foreground = MutedBright, TextStyle = TextStyle.Bold };
 
@@ -294,27 +290,20 @@ internal sealed class StraumrStyleSetModel
                 "······●·····", "·····●······", "····●·······", "···●········", "··●·········", "·●··········")
             { Foreground = Accent };
 
-        LoadingSpinner = !chrome.Motion.Spinner
-            ? Still("Loading", modern ? "✻" : "●")
-            : modern
-                ? new SpinnerStyle("Flower", TimeSpan.FromMilliseconds(110), FlowerFrames) { Foreground = Accent, TextStyle = TextStyle.Bold }
+        BusySpinner = !chrome.Motion.Spinner
+            ? Still("Busy", "●")
+            : new SpinnerStyle("Busy", TimeSpan.FromMilliseconds(80), [.. SpinnerStyles.Dots.Frames]) { Foreground = Accent };
+
+        LoadingSpinner = modern
+            ? BusySpinner
+            : !chrome.Motion.Spinner
+                ? Still("Loading", "●")
                 : SpinnerStyle.Default;
-
-        Flower = FlowerFrames;
-
-        PromptFrame = BorderStyle.Rounded with
-        {
-            BorderCellStyle = Style.None.WithForeground(Accent).WithBackground(Background),
-            FocusedBorderCellStyle = Style.None.WithForeground(Accent).WithBackground(Background),
-            BackgroundStyle = Style.None.WithBackground(Background)
-        };
 
         AccentDivider = RuleStyle.Default with
         {
             LineStyle = Style.None.WithForeground(Accent)
         };
-
-        GaugeTrack = MutedSurface(ScrollTrack);
 
         ListScrollViewer = ScrollViewerStyle.Default with
         {
@@ -395,7 +384,6 @@ internal sealed class StraumrStyleSetModel
     public TextBlockStyle RedBrightText { get; }
     public TextBlockStyle PurpleText { get; }
     public TextBlockStyle BrandText { get; }
-    public TextBlockStyle SectionText { get; }
     public TextBlockStyle FocusedSectionText { get; }
     public TextBlockStyle IdleSectionText { get; }
 
@@ -432,10 +420,8 @@ internal sealed class StraumrStyleSetModel
     public GroupStyle WindowGroup { get; }
     public SpinnerStyle RequestPulse { get; }
     public SpinnerStyle LoadingSpinner { get; }
-    public IReadOnlyList<string> Flower { get; }
-    public BorderStyle PromptFrame { get; }
+    public SpinnerStyle BusySpinner { get; }
     public RuleStyle AccentDivider { get; }
-    public Style GaugeTrack { get; }
     public ScrollViewerStyle ListScrollViewer { get; }
     public RuleStyle Divider { get; }
     public Style DividerCell { get; }
@@ -449,27 +435,6 @@ internal sealed class StraumrStyleSetModel
         : SelectionMarker;
     public Style SelectionMarkerInactive { get; }
     public Style HoveredItem { get; }
-
-    public Color RampColor(double t)
-    {
-        IReadOnlyList<Color> ramp = Chrome.Ramp;
-        double position = double.IsFinite(t) ? Math.Clamp(t, 0, 1) : 0;
-        if (ramp.Count == 1)
-        {
-            return ramp[0];
-        }
-
-        if (!_rampBlends)
-        {
-            return ramp[Math.Min(ramp.Count - 1, (int)(position * ramp.Count))];
-        }
-
-        double scaled = position * (ramp.Count - 1);
-        int index = Math.Min((int)scaled, ramp.Count - 2);
-        return Color.Mix(ramp[index], ramp[index + 1], (float)(scaled - index), ColorMixSpace.Oklab);
-    }
-
-    public Style Tinted(Color color) => Style.None.WithForeground(color).WithTextStyle(MutedDecoration(color));
 
     public Color Blend(Color from, Color to, double amount) =>
         from.IsRgbLike && to.IsRgbLike

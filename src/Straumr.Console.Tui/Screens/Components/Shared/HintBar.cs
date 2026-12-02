@@ -22,8 +22,6 @@ public sealed partial class HintBar : Visual
 
     private readonly MarkupTextParser _parser = new();
     private readonly Dictionary<KeySequence, string> _sequenceText = [];
-    private int _moreRow;
-    private int _moreX = -1;
 
     public HintBar()
     {
@@ -32,13 +30,6 @@ public sealed partial class HintBar : Visual
 
     [Bindable]
     public partial string? HoveredCommandId { get; set; }
-
-    public int MaxRows { get; init; } = int.MaxValue;
-    public string[] PreferredCommandIds { get; init; } = [];
-
-    public Func<string?>? MoreKey { get; init; }
-
-    public string MoreLabel { get; init; } = "more";
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
     {
@@ -76,11 +67,6 @@ public sealed partial class HintBar : Visual
 
         foreach (HintBarItemModel hint in _hints)
         {
-            if (hint.Row < 0)
-            {
-                continue;
-            }
-
             int y = bounds.Y + hint.Row;
             if (y >= bounds.Bottom)
             {
@@ -114,20 +100,6 @@ public sealed partial class HintBar : Visual
 
             cursor = Write(buffer, bounds, cursor, y, " ", labelStyle);
             WriteLabel(buffer, bounds, cursor, y, hint, labelStyle, underline);
-        }
-
-        if (_moreX >= 0 && MoreKey?.Invoke() is { Length: > 0 } more && bounds.Y + _moreRow < bounds.Bottom)
-        {
-            int y = bounds.Y + _moreRow;
-            int cursor = Write(buffer, bounds, bounds.X + _moreX, y, style.Separator, styles.LabelStyle);
-            buffer.SetCell(cursor++, y, style.KeycapOpen, styles.KeyStyle);
-            cursor = Write(buffer, bounds, cursor, y, more, styles.KeyStyle);
-            if (cursor < bounds.Right)
-            {
-                buffer.SetCell(cursor++, y, style.KeycapClose, styles.KeyStyle);
-            }
-
-            Write(buffer, bounds, cursor, y, " " + MoreLabel, styles.DisabledLabelStyle);
         }
     }
 
@@ -166,7 +138,7 @@ public sealed partial class HintBar : Visual
 
         foreach (HintBarItemModel hint in _hints)
         {
-            if (hint.Row < 0 || hint.Row != row || column < hint.X || column >= hint.X + hint.Width)
+            if (hint.Row != row || column < hint.X || column >= hint.X + hint.Width)
             {
                 continue;
             }
@@ -200,7 +172,7 @@ public sealed partial class HintBar : Visual
             Append(_local, visual, visual.Commands, markupStyles);
             if (visual is IModalVisual { IsModal: true })
             {
-                _local.Sort(CompareHints);
+                _local.Sort(ByImportance);
                 _hints.AddRange(_local);
                 return;
             }
@@ -211,23 +183,14 @@ public sealed partial class HintBar : Visual
             Append(_global, focused ?? app.Root, app.GlobalCommands, markupStyles);
         }
 
-        _local.Sort(CompareHints);
-        _global.Sort(CompareHints);
+        _local.Sort(ByImportance);
+        _global.Sort(ByImportance);
         _hints.AddRange(_local);
         _hints.AddRange(_global);
     }
 
-    private int CompareHints(HintBarItemModel a, HintBarItemModel b)
-    {
-        int firstIndex = Array.IndexOf(PreferredCommandIds, a.Command.Id);
-        int secondIndex = Array.IndexOf(PreferredCommandIds, b.Command.Id);
-        if (firstIndex == secondIndex)
-        {
-            return a.Command.Importance.CompareTo(b.Command.Importance);
-        }
-
-        return (firstIndex < 0 ? int.MaxValue : firstIndex).CompareTo(secondIndex < 0 ? int.MaxValue : secondIndex);
-    }
+    private static int ByImportance(HintBarItemModel a, HintBarItemModel b) =>
+        a.Command.Importance.CompareTo(b.Command.Importance);
 
     private void Append(
         List<HintBarItemModel> destination,
@@ -297,58 +260,19 @@ public sealed partial class HintBar : Visual
     private (int Width, int Rows) Layout(CommandBarStyle style, int availableWidth)
     {
         int separatorWidth = TerminalTextUtility.GetWidth((style.Separator ?? string.Empty).AsSpan());
-        _moreX = -1;
-        (int width, int rows, _) = Place(separatorWidth, availableWidth, int.MaxValue, 0);
-        if (rows <= MaxRows)
-        {
-            return (width, rows);
-        }
-
-        string more = MoreKey?.Invoke() ?? string.Empty;
-        int reserve = more.Length == 0 ? 0 : separatorWidth + more.Length + 3 + MoreLabel.Length;
-        (width, rows, int end) = Place(separatorWidth, availableWidth, MaxRows, reserve);
-        if (more.Length > 0)
-        {
-            _moreRow = rows - 1;
-            _moreX = end;
-            width = Math.Max(width, end + reserve);
-        }
-
-        return (width, rows);
-    }
-
-    private (int Width, int Rows, int End) Place(int separatorWidth, int availableWidth, int maxRows, int reserve)
-    {
         int x = 0;
         int row = 0;
         int widest = 0;
         bool hasEntry = false;
-        bool full = false;
 
         foreach (HintBarItemModel hint in _hints)
         {
             int separator = hasEntry ? separatorWidth : 0;
-            int limit = row == maxRows - 1 ? availableWidth - reserve : availableWidth;
-            if (!full && x > 0 && x + separator + hint.Width > limit)
+            if (x > 0 && x + separator + hint.Width > availableWidth)
             {
-                if (row + 1 >= maxRows)
-                {
-                    full = true;
-                }
-                else
-                {
-                    row++;
-                    x = 0;
-                    separator = 0;
-                    limit = row == maxRows - 1 ? availableWidth - reserve : availableWidth;
-                }
-            }
-
-            if (full || x + separator + hint.Width > limit && x > 0)
-            {
-                full = true;
-                hint.Row = -1;
-                continue;
+                row++;
+                x = 0;
+                separator = 0;
             }
 
             hint.SeparatorWidth = separator;
@@ -359,7 +283,7 @@ public sealed partial class HintBar : Visual
             hasEntry = true;
         }
 
-        return (widest, row + 1, x);
+        return (widest, row + 1);
     }
 
     private static int Write(

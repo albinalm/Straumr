@@ -36,7 +36,6 @@ internal static class StraumrStyleService
     public static Color RedBright => _set.RedBright;
     public static Color Purple => _set.Purple;
     public static Color Brand => _set.Brand;
-    public static Color Section => _set.Palette.Section;
 
     public static TextBlockStyle PrimaryText => _set.PrimaryText;
     public static TextBlockStyle MutedText => _set.MutedText;
@@ -51,7 +50,6 @@ internal static class StraumrStyleService
     public static TextBlockStyle RedBrightText => _set.RedBrightText;
     public static TextBlockStyle PurpleText => _set.PurpleText;
     public static TextBlockStyle BrandText => _set.BrandText;
-    public static TextBlockStyle SectionText => _set.SectionText;
     public static TextBlockStyle FocusedSectionText => _set.FocusedSectionText;
     public static TextBlockStyle IdleSectionText => _set.IdleSectionText;
 
@@ -93,10 +91,8 @@ internal static class StraumrStyleService
     public static GroupStyle WindowGroup => _set.WindowGroup;
     public static SpinnerStyle RequestPulse => _set.RequestPulse;
     public static SpinnerStyle LoadingSpinner => _set.LoadingSpinner;
-    public static IReadOnlyList<string> Flower => _set.Flower;
-    public static BorderStyle PromptFrame => _set.PromptFrame;
+    public static SpinnerStyle BusySpinner => _set.BusySpinner;
     public static RuleStyle AccentDivider => _set.AccentDivider;
-    public static Style GaugeTrack => _set.GaugeTrack;
     public static ScrollViewerStyle ListScrollViewer => _set.ListScrollViewer;
     public static BorderStyle SuggestionPopup => _set.SelectPopup;
     public static RuleStyle Divider => _set.Divider;
@@ -123,8 +119,6 @@ internal static class StraumrStyleService
         return new StraumrStyleSetModel(theme.Palette, theme.Chrome);
     }
 
-    public static Color RampColor(double t) => _set.RampColor(t);
-    public static Style Tinted(Color color) => _set.Tinted(color);
     public static Color Blend(Color from, Color to, double amount) => _set.Blend(from, to, amount);
 
     public static TextBlockStyle MethodText(string method) => _set.MethodText(method);

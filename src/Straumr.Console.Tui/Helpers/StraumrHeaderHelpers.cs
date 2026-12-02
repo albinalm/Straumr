@@ -1,6 +1,7 @@
 using Straumr.Console.Tui.Screens.Components.Shared;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Controls;
+using XenoAtom.Terminal.UI.Geometry;
 
 namespace Straumr.Console.Tui.Helpers;
 
@@ -22,13 +23,14 @@ internal static class StraumrHeaderHelpers
     public static Visual Create(
         Func<string> screenName,
         Func<string?> activeWorkspaceName,
-        Func<IEnumerable<MenuItem>>? screenMenu = null)
-    {
-        if (StraumrStyleService.IsModern)
-        {
-            return Modern();
-        }
+        Func<IEnumerable<MenuItem>>? screenMenu = null) =>
+        StraumrStyleService.IsModern ? Modern() : Classic(screenName, activeWorkspaceName, screenMenu);
 
+    private static Visual Classic(
+        Func<string> screenName,
+        Func<string?> activeWorkspaceName,
+        Func<IEnumerable<MenuItem>>? screenMenu)
+    {
         Visual[] identity =
         [
             .. screenMenu is null ? (Visual[])[] : [MenuButton(screenMenu)],
@@ -50,8 +52,7 @@ internal static class StraumrHeaderHelpers
     public static string ScreenName(TuiScreen screen) =>
         screen.ToString().ToLowerInvariant();
 
-    private static Visual Modern() =>
-        StraumrSurfaceHelpers.Inset(new NetworkBand(), StraumrSurfaceHelpers.RowInset);
+    private static Visual Modern() => new Padder().Padding(new Thickness(0));
 
     private static Visual MenuButton(Func<IEnumerable<MenuItem>> screenMenu)
     {

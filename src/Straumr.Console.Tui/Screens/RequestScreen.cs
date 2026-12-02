@@ -49,7 +49,6 @@ public sealed class RequestScreen : ITuiScreen
     private readonly HeadersView _sentHeaders;
     private readonly State<string> _responseSummary = new("Not sent");
     private readonly State<TextBlockStyle?> _responseStatus = new(null);
-    private readonly NetworkView? _network;
     private readonly Dictionary<(Guid Workspace, Guid Request), StraumrResponse> _responses = [];
     private readonly IStraumrSecretService _secrets;
     private readonly ReferencesView _referencesView;
@@ -97,11 +96,10 @@ public sealed class RequestScreen : ITuiScreen
         _requestPreview = new PreviewPane(PreviewPanePageModel.Text("Body"),
             PreviewPanePageModel.Custom("Headers", _requestHeaders.Root, () => _requestHeaders.FocusTarget),
             PreviewPanePageModel.Text("Params"));
-        _network = StraumrStyleService.IsModern ? new NetworkView("No saved response.") : null;
         _responsePreview = new PreviewPane(PreviewPanePageModel.Text("Body"),
             PreviewPanePageModel.Custom("Headers", _responseHeaders.Root, () => _responseHeaders.FocusTarget),
             PreviewPanePageModel.Custom("Sent headers", _sentHeaders.Root, () => _sentHeaders.FocusTarget),
-            _network is { } network ? PreviewPanePageModel.Custom("Network", network.Root, () => network.Root) : PreviewPanePageModel.Text("Network"));
+            PreviewPanePageModel.Text("Network"));
         _requestBody = new BodyPreviewService(_requestPreview, Notify,
             () => BodyOptions with { Format = ResponseBodyFormat.Beautify });
         _responseBody = new BodyPreviewService(_responsePreview, Notify, () => BodyOptions,
@@ -383,7 +381,6 @@ public sealed class RequestScreen : ITuiScreen
             _responseHeaders.SetMessage("Unavailable.");
             _sentHeaders.SetMessage("Unavailable.");
             _responsePreview.SetPageText(NetworkPage, "Unavailable.");
-            _network?.SetMessage("Unavailable.");
             return;
         }
         SetRequestPreview(request);
@@ -490,7 +487,6 @@ public sealed class RequestScreen : ITuiScreen
             _responseHeaders.SetMessage("No saved response.");
             _sentHeaders.SetMessage("No saved response.");
             _responsePreview.SetPageText(NetworkPage, "No saved response.");
-            _network?.SetMessage("No saved response.");
             return;
         }
         _responseFailed.Value = response.Exception is not null || (int?)response.StatusCode >= 400;
@@ -515,7 +511,6 @@ public sealed class RequestScreen : ITuiScreen
 
         _responsePreview.SetPageText(NetworkPage, details);
         _responseStatus.Value = ChromeStatus.Style(response);
-        _network?.SetResponse(response);
         _responseHeaders.SetHeaders(HeaderFormatting.Rows(response.ResponseHeaders));
         _sentHeaders.SetHeaders(HeaderFormatting.Sent(response.RequestHeaders, configured), HeaderFormatting.NotRecorded);
         _responseBody.SetBody(response.Content, HeaderFormatting.ContentType(response.ResponseHeaders));
