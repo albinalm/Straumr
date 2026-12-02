@@ -96,6 +96,13 @@ public sealed class StraumrSettings
         #
         #   store-limit = 4096
 
+        # How many sent responses each request remembers, newest first. The v2 layout steps through
+        # them in the Response panel. They are kept in responses/ beside this file, never in the
+        # workspace, so a workspace under version control does not collect response bodies. Each
+        # one is held to store-limit. 0 keeps no history. Default: 20.
+        #
+        #   history = 50
+
         [keybinds]
         # Override only the actions you want to change. Everything else keeps its default.
         # Quote action names (the dots are part of the name). Every action, and every preset, is listed at

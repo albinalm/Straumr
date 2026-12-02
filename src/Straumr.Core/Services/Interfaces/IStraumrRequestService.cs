@@ -44,6 +44,11 @@ public interface IStraumrRequestService
         StraumrStoredResponse? response,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<StraumrStoredResponse>> GetResponseHistoryAsync(
+        StraumrWorkspaceEntry workspace,
+        Guid id,
+        CancellationToken cancellationToken = default);
+
     Task DeleteAsync(
         StraumrWorkspaceEntry workspace,
         Guid id,

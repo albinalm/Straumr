@@ -14,7 +14,8 @@ public partial class StraumrRequestService(
     IHttpClientFactory httpClientFactory,
     IStraumrAuthService authService,
     IStraumrSecretService secretService,
-    IStraumrVariableService variableService) : IStraumrRequestService
+    IStraumrVariableService variableService,
+    IStraumrSettingsService settingsService) : IStraumrRequestService
 {
     private static readonly Regex ReferencePattern = VariableHelpers.ReferencePattern;
     public async Task<IReadOnlyList<StraumrRequest>> ListAsync(
@@ -152,6 +153,10 @@ public partial class StraumrRequestService(
         request.LastResponse = response;
         await fileService.WriteStraumrModelAsync(
             fullPath, request, StraumrJsonContext.Default.StraumrRequest, false, cancellationToken);
+        if (response is not null)
+        {
+            await AppendHistoryAsync(workspace, id, response, cancellationToken);
+        }
     }
 
     public async Task DeleteAsync(
@@ -693,6 +698,7 @@ public partial class StraumrRequestService(
             File.Delete(requestPath);
         }
 
+        DeleteHistory(entry, id);
         workspace.Requests.Remove(id);
         await PersistWorkspaceAsync(entry, workspace, cancellationToken);
     }

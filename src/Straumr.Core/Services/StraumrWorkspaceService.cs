@@ -150,6 +150,12 @@ public class StraumrWorkspaceService(
             Directory.Delete(path, true);
         }
 
+        string history = Path.Combine(settingsService.ResponsesDirectory, entry.Id.ToString());
+        if (Directory.Exists(history))
+        {
+            Directory.Delete(history, true);
+        }
+
         stateService.State.Workspaces.Remove(entry);
         if (stateService.State.CurrentWorkspace != null && stateService.State.CurrentWorkspace.Id == entry.Id)
         {
