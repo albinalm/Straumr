@@ -16,6 +16,9 @@ public sealed class StraumrResponseSettings
     [TomlPropertyName("store-limit")]
     public int? StoreLimit { get; set; }
 
+    [TomlPropertyName("expand-tree")]
+    public bool? ExpandTree { get; set; }
+
     [TomlPropertyName("history")]
     public int? History { get; set; }
 }

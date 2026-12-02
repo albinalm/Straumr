@@ -8,7 +8,7 @@ Nothing in it is required. A setting you leave out takes its default.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `theme` | `"terminal"` | `terminal`, `straumr`, a theme name in `~/.straumr/themes`, or a path to a theme file. |
+| `theme` | `"straumr"` | `straumr`, `terminal`, a theme name in `~/.straumr/themes`, or a path to a theme file. |
 | `layout` | the theme's | `v2` for the modern layout, `v1` for the classic one. Overrides the theme. |
 | `animations` | the theme's | `false` stills the spinner and the pulses; `true` turns them all on. Overrides the theme. |
 | `keybind-preset` | `"vim"` | `vim`, `emacs`, `commander`, or `client`. |
@@ -19,7 +19,9 @@ Nothing in it is required. A setting you leave out takes its default.
 | `response.highlight` | `true` | Colour bodies by token — JSON, XML, HTML, YAML, and form-urlencoded, in both the response and request panes. |
 | `response.highlight-limit` | `256` | KiB. A body larger than this arrives uncoloured. |
 | `response.store-limit` | `1024` | KiB. The largest response body kept with the request. `0` keeps none. |
+| `response.expand-tree` | `false` | `true` opens a JSON body in the v2 tree with every level expanded. Off, the top level and the objects and arrays under it open. |
 | `response.history` | `20` | How many sent responses each request remembers, newest first, in `~/.straumr/responses/`. Never written into the workspace. `0` keeps no history. |
+| `panes.requests` | `["list", "response", "log", "request"]` | The Requests screen's panes in v2: their numbers, and the order the next- and previous-pane keys step through. Name all four once each. |
 
 A leading `~` and environment variables are expanded in both paths.
 
@@ -55,7 +57,7 @@ Pick a preset, then override individual actions under `[keybinds]`. `"none"` dis
 
 ## Themes
 
-Two themes are built in. `terminal` is the default and borrows your terminal's own palette, so Straumr looks like the rest of your setup. `straumr` is a dark blue palette of its own.
+Two themes are built in. `straumr` is the default, a dark blue palette of its own. `terminal` borrows your terminal's own palette, so Straumr looks like the rest of your setup, and keeps a transparent terminal transparent.
 
 Custom themes are TOML files in `~/.straumr/themes`, selected by name, or anywhere on disk and selected by path:
 

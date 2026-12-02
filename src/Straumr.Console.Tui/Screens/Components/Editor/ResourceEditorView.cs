@@ -338,11 +338,7 @@ internal sealed class ResourceEditorView
 
     private Visual BuildFooter(Func<string?> workspaceName) =>
         StraumrFooterHelpers.Create(
-            () =>
-            [
-                (workspaceName() ?? "no workspace", workspaceName() is null ? StraumrStyleService.MutedText : StraumrStyleService.GreenText),
-                (_headerName.Value, StraumrStyleService.BrightText)
-            ],
+            workspaceName,
             () => _notice.Value.Length == 0 ? null : _notice.Value,
             () => _noticeError.Value ? StraumrStyleService.RedText : StraumrStyleService.GreenText);
 

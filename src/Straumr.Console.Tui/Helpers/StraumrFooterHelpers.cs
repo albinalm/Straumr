@@ -7,14 +7,14 @@ namespace Straumr.Console.Tui.Helpers;
 
 internal static class StraumrFooterHelpers
 {
-    private const string Separator = "›";
 
     public static Visual Create(
-        Func<IReadOnlyList<(string Text, TextBlockStyle Style)>> location,
+        Func<string?> workspace,
         Func<string?> notice,
         Func<TextBlockStyle> noticeStyle,
         Visual? prompt = null,
-        Func<bool>? promptOpen = null)
+        Func<bool>? promptOpen = null,
+        Func<IEnumerable<MenuItem>>? screenMenu = null)
     {
         Func<bool> open = promptOpen ?? (() => false);
         Visual noticeText = new TextBlock(() => notice() ?? string.Empty)
@@ -23,7 +23,7 @@ internal static class StraumrFooterHelpers
             .HorizontalAlignment(Align.Stretch);
 
         return StraumrStyleService.IsModern
-            ? Modern(location, notice, noticeStyle, noticeText, prompt, open)
+            ? Modern(workspace, notice, noticeStyle, noticeText, prompt, open, screenMenu)
             : Classic(notice, noticeText, prompt, open);
     }
 
@@ -44,13 +44,17 @@ internal static class StraumrFooterHelpers
     }
 
     private static Visual Modern(
-        Func<IReadOnlyList<(string Text, TextBlockStyle Style)>> location,
+        Func<string?> workspace,
         Func<string?> notice,
         Func<TextBlockStyle> noticeStyle,
         Visual noticeText,
         Visual? prompt,
-        Func<bool> open)
+        Func<bool> open,
+        Func<IEnumerable<MenuItem>>? screenMenu)
     {
+        Visual left = screenMenu is null
+            ? Workspace(workspace)
+            : new HStack(StraumrHeaderHelpers.MenuButton(screenMenu, true), Workspace(workspace)).Spacing(2);
         Visual toast = new HStack(
                 new PulseDot(noticeStyle, notice),
                 noticeText)
@@ -68,7 +72,7 @@ internal static class StraumrFooterHelpers
                 new ColumnDefinition { Width = GridLength.Star() })
             .Rows(new RowDefinition { Height = GridLength.Auto })
             .ColumnGap(3)
-            .Cell(new ComputedVisual(() => Location(location())), 0, 0)
+            .Cell(left, 0, 0)
             .Cell(right, 0, 1)
             .HorizontalAlignment(Align.Stretch);
 
@@ -83,19 +87,12 @@ internal static class StraumrFooterHelpers
         return modern;
     }
 
-    private static Visual Location(IReadOnlyList<(string Text, TextBlockStyle Style)> parts)
-    {
-        HStack line = new HStack().Spacing(1);
-        for (int index = 0; index < parts.Count; index++)
-        {
-            if (index > 0)
-            {
-                line.Add(new TextBlock(Separator).Style(StraumrStyleService.MutedText));
-            }
-
-            line.Add(new TextBlock(parts[index].Text).Style(parts[index].Style).Trimming(TextTrimming.EndEllipsis));
-        }
-
-        return line;
-    }
+    private static Visual Workspace(Func<string?> workspace) =>
+        new HStack(
+                new TextBlock(() => workspace() is null ? "no workspace" : "workspace").Style(StraumrStyleService.MutedText),
+                new TextBlock(() => workspace() ?? string.Empty)
+                    .Style(() => StraumrStyleService.GreenText with { TextStyle = TextStyle.Bold })
+                    .Trimming(TextTrimming.EndEllipsis)
+                    .IsVisible(() => workspace() is not null))
+            .Spacing(1);
 }

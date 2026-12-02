@@ -58,7 +58,7 @@ internal sealed class RequestResponseView
             .Cell(_preview.TabRule!, 3, 0)
             .Cell(ResourceScreenLayoutHelpers.Pane(_preview.Root), 4, 0)
             .Cell(StraumrSurfaceHelpers.FooterDivider(), 5, 0)
-            .Cell(BuildFooter(request, workspaceName), 6, 0)
+            .Cell(BuildFooter(workspaceName), 6, 0)
             .HorizontalAlignment(Align.Stretch).VerticalAlignment(Align.Stretch);
 
         _dialog = StraumrDialogHelpers.CreateScreen(content);
@@ -214,7 +214,8 @@ internal sealed class RequestResponseView
 
         _preview.SetPageText(NetworkPage, network.ToString());
         _headers.SetHeaders(HeaderFormatting.Rows(response.ResponseHeaders));
-        _sent.SetHeaders(HeaderFormatting.Sent(response.RequestHeaders, _configured), HeaderFormatting.NotRecorded);
+        _sent.SetHeaders(HeaderFormatting.Sent(response.RequestHeaders, _configured),
+            response.RequestHeadersRecorded ? HeaderFormatting.NoneSent : HeaderFormatting.NotRecorded);
         _body.SetBody(response.Content, HeaderFormatting.ContentType(response.ResponseHeaders));
         if (response.Exception is not null)
         {
@@ -272,14 +273,9 @@ internal sealed class RequestResponseView
         return StraumrSurfaceHelpers.Inset(bar, ResourceScreenLayoutHelpers.PaneInset);
     }
 
-    private Visual BuildFooter(StraumrRequest request, string? workspaceName) =>
+    private Visual BuildFooter(string? workspaceName) =>
         StraumrFooterHelpers.Create(
-            () =>
-            [
-                (workspaceName ?? "no workspace", workspaceName is null ? StraumrStyleService.MutedText : StraumrStyleService.GreenText),
-                (SecretFormatting.Display(request.Name), StraumrStyleService.BrightText),
-                ("response", StraumrStyleService.MutedBrightText)
-            ],
+            () => workspaceName,
             () => _notice.Value.Length == 0 ? null : _notice.Value,
             () => _noticeError.Value ? StraumrStyleService.RedText : StraumrStyleService.MutedText);
 

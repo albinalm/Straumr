@@ -14,7 +14,9 @@ namespace Straumr.Console.Tui.Screens.Components.Shared;
 
 public sealed partial class HintBar : Visual
 {
+    public const string MoreCommandId = "Straumr.MoreHints";
     private static readonly Rune Blank = new(' ');
+    private static readonly State<bool> Expanded = new(false);
     private readonly HashSet<string> _dedup = new(StringComparer.Ordinal);
     private readonly List<HintBarItemModel> _global = [];
     private readonly List<HintBarItemModel> _hints = [];
@@ -22,6 +24,7 @@ public sealed partial class HintBar : Visual
 
     private readonly MarkupTextParser _parser = new();
     private readonly Dictionary<KeySequence, string> _sequenceText = [];
+    private HintBarItemModel? _more;
 
     public HintBar()
     {
@@ -30,6 +33,8 @@ public sealed partial class HintBar : Visual
 
     [Bindable]
     public partial string? HoveredCommandId { get; set; }
+
+    public static void ToggleExpanded() => Expanded.Value = !Expanded.Value;
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
     {
@@ -158,6 +163,7 @@ public sealed partial class HintBar : Visual
         _local.Clear();
         _global.Clear();
         _dedup.Clear();
+        _more = null;
 
         if (App is not { } app)
         {
@@ -166,6 +172,7 @@ public sealed partial class HintBar : Visual
 
         Dictionary<string, AnsiStyle> markupStyles = GetTheme().GetMarkupStyles();
         Visual? focused = app.FocusedElement;
+        _more = More(app, focused ?? app.Root);
 
         for (Visual? visual = focused; visual is not null; visual = visual.Parent)
         {
@@ -237,6 +244,72 @@ public sealed partial class HintBar : Visual
         }
     }
 
+    private HintBarItemModel? More(TerminalApp app, Visual target)
+    {
+        if (!StraumrStyleService.IsModern)
+        {
+            return null;
+        }
+
+        foreach (Command command in app.GlobalCommands)
+        {
+            if (command.Id != MoreCommandId)
+            {
+                continue;
+            }
+
+            string keyText = KeyText(command);
+            if (keyText.Length == 0)
+            {
+                return null;
+            }
+
+            string label = Expanded.Value ? "less" : "more";
+            return new HintBarItemModel
+            {
+                Command = command,
+                Target = target,
+                IsEnabled = command.CanExecuteFor(target),
+                KeyText = keyText,
+                LabelText = label,
+                LabelRuns = [],
+                Width = TerminalTextUtility.GetWidth(keyText.AsSpan()) + 3 + label.Length
+            };
+        }
+
+        return null;
+    }
+
+    private void Fold(int separatorWidth, int availableWidth)
+    {
+        if (_more is not { } more || _hints.Count == 0)
+        {
+            return;
+        }
+
+        int span = _hints.Sum(hint => hint.Width) + separatorWidth * (_hints.Count - 1);
+        if (span <= availableWidth)
+        {
+            return;
+        }
+
+        if (!Expanded.Value)
+        {
+            int budget = availableWidth - separatorWidth - more.Width;
+            int used = 0;
+            int kept = 0;
+            while (kept < _hints.Count && used + (kept > 0 ? separatorWidth : 0) + _hints[kept].Width <= budget)
+            {
+                used += (kept > 0 ? separatorWidth : 0) + _hints[kept].Width;
+                kept++;
+            }
+
+            _hints.RemoveRange(kept, _hints.Count - kept);
+        }
+
+        _hints.Add(more);
+    }
+
     private string KeyText(Command command)
     {
         if (command.Sequence is { } sequence)
@@ -260,6 +333,7 @@ public sealed partial class HintBar : Visual
     private (int Width, int Rows) Layout(CommandBarStyle style, int availableWidth)
     {
         int separatorWidth = TerminalTextUtility.GetWidth((style.Separator ?? string.Empty).AsSpan());
+        Fold(separatorWidth, availableWidth);
         int x = 0;
         int row = 0;
         int widest = 0;

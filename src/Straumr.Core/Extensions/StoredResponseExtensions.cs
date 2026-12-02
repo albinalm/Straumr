@@ -24,6 +24,13 @@ public static class StoredResponseExtensions
             BodyOmitted = omitted,
             Headers = response.ResponseHeaders.ToDictionary(
                 header => header.Key, header => header.Value.ToList(), StringComparer.OrdinalIgnoreCase),
+            RequestHeaders = !response.RequestHeadersRecorded ? null : response.RequestHeaders.ToDictionary(
+                header => header.Key, header => header.Value.ToList(), StringComparer.OrdinalIgnoreCase),
+            RequestMethod = response.RequestMethod,
+            RequestUrl = response.RequestUrl,
+            RequestBody = response.RequestBody is { } sentBody && sentBody.Length <= bodyLimit ? sentBody : null,
+            RequestFingerprint = response.RequestFingerprint,
+            Request = response.RequestSnapshot is { } snapshot && (snapshot.Body?.Length ?? 0) <= bodyLimit ? snapshot : null,
             Warnings = [.. response.Warnings],
             Error = response.Exception?.Message
         };
@@ -48,6 +55,15 @@ public static class StoredResponseExtensions
             Exception = stored.Error is { } error ? new HttpRequestException(error) : null,
             ResponseHeaders = stored.Headers.ToDictionary(
                 header => header.Key, header => (IEnumerable<string>)header.Value, StringComparer.OrdinalIgnoreCase),
+            RequestHeaders = stored.RequestHeaders?.ToDictionary(
+                header => header.Key, header => (IEnumerable<string>)header.Value, StringComparer.OrdinalIgnoreCase)
+                ?? new Dictionary<string, IEnumerable<string>>(StringComparer.OrdinalIgnoreCase),
+            RequestHeadersRecorded = stored.RequestHeaders is not null,
+            RequestMethod = stored.RequestMethod,
+            RequestUrl = stored.RequestUrl,
+            RequestBody = stored.RequestBody,
+            RequestFingerprint = stored.RequestFingerprint,
+            RequestSnapshot = stored.Request,
             Warnings = [.. stored.Warnings]
         };
     }

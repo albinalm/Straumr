@@ -2,7 +2,7 @@
 
 Themes are TOML files for the terminal UI. The files in this folder are examples; copy one to your Straumr theme directory or select it by an absolute path.
 
-The default `terminal` theme uses your terminal's foreground and background for neutral text and surfaces, including transparent backgrounds. Secondary text and dividers are dimmed; badges use bold text, and keys and selection markers use your terminal's cyan slot. HTTP methods, status colours and JSON values also use your terminal's ANSI palette slots. Focused rows and selected input text reverse the foreground and background, with one consistent band across method labels and metadata. Dialogs and dropdowns clear the UI colours underneath them while retaining the terminal background.
+The built-in `terminal` theme uses your terminal's foreground and background for neutral text and surfaces, including transparent backgrounds. Secondary text and dividers are dimmed; badges use bold text, and keys and selection markers use your terminal's cyan slot. HTTP methods, status colours and JSON values also use your terminal's ANSI palette slots. Focused rows and selected input text reverse the foreground and background, with one consistent band across method labels and metadata. Dialogs and dropdowns clear the UI colours underneath them while retaining the terminal background.
 
 ## Create a theme
 
@@ -67,7 +67,7 @@ Valid colour values are `#rgb` or `#rrggbb`, `default` (also `terminal` or `inhe
 
 ### `[animations]`
 
-`enabled` turns every animation off at once when `false`. Otherwise each can be switched alone: `spinner` (the busy indicator while a request or token is in flight) and `pulse` (the dot on a fresh message). `transitions` is still accepted so older theme files load, but nothing uses it. Values a theme leaves out are inherited. `animations` in `settings.toml`, or `:animations off`, overrides the theme.
+`enabled` turns every animation off at once when `false`. Otherwise each can be switched alone: `spinner` (the busy indicator while a request or token is in flight) and `pulse` (the dot on a fresh message, and the wave under the wordmark on the first quick start card). `transitions` is still accepted so older theme files load, but nothing uses it. Values a theme leaves out are inherited. `animations` in `settings.toml`, or `:animations off`, overrides the theme.
 
 ### `[gradient]`
 

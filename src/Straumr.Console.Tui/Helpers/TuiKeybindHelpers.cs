@@ -51,12 +51,12 @@ internal static class TuiKeybindHelpers
 
     public static string Text(KeyGesture gesture)
     {
+        ConsoleModifiers modifiers = Modifiers(gesture.Modifiers);
         if (gesture.Key != TerminalKey.Unknown || gesture.Char is not { } character)
         {
-            return gesture.ToString();
+            return StraumrKeyGesture.Format(null, gesture.Key.ToString(), modifiers);
         }
 
-        ConsoleModifiers modifiers = Modifiers(gesture.Modifiers);
         if ((modifiers & ConsoleModifiers.Control) != 0 && character < ' ')
         {
             character = (char)(character | 0x60);

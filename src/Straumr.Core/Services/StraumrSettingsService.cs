@@ -15,6 +15,7 @@ public class StraumrSettingsService : IStraumrSettingsService
     private const int DefaultStoreLimit = 1024 * 1024;
 
     private const int DefaultHistory = 20;
+    private static readonly string[] DefaultRequestPanes = ["list", "response", "log", "request"];
     public StraumrSettingsService(string? settingsDirectory = null)
     {
         SettingsDirectory = settingsDirectory ?? Path.Combine(
@@ -42,6 +43,10 @@ public class StraumrSettingsService : IStraumrSettingsService
 
     public int ResponseHistory { get; private set; } = DefaultHistory;
 
+    public IReadOnlyList<string> RequestPanes { get; private set; } = DefaultRequestPanes;
+
+    public bool ResponseExpandTree { get; private set; }
+
     public string ResponsesDirectory => Path.Combine(SettingsDirectory, "responses");
 
     public string? Problem { get; private set; }
@@ -54,6 +59,7 @@ public class StraumrSettingsService : IStraumrSettingsService
         ResponseHighlightLimit = DefaultHighlightLimit;
         ResponseStoreLimit = DefaultStoreLimit;
         ResponseHistory = DefaultHistory;
+        RequestPanes = DefaultRequestPanes;
         string path = await EnsureFileAsync(cancellationToken);
         string text;
         try
@@ -82,6 +88,7 @@ public class StraumrSettingsService : IStraumrSettingsService
         }
 
         ReadResponse();
+        ReadPanes();
         string? keybindProblem = StraumrKeybinds.Apply(Settings.Keybinds, Settings.KeybindPreset);
         Problem ??= keybindProblem;
     }
@@ -155,11 +162,29 @@ public class StraumrSettingsService : IStraumrSettingsService
         }
 
         ResponseHighlight = Settings.Response.Highlight ?? true;
+        ResponseExpandTree = Settings.Response.ExpandTree ?? false;
         ResponseHighlightLimit = Bytes(
             Settings.Response.HighlightLimit, "highlight-limit", ResponseHighlightLimit);
         ResponseStoreLimit = Bytes(Settings.Response.StoreLimit, "store-limit", ResponseStoreLimit);
         ResponseHistory = Settings.Response.History is not { } count ? DefaultHistory :
             count < 0 ? InvalidHistory(count) : count;
+    }
+
+    private void ReadPanes()
+    {
+        if (Settings.Panes.Requests is not { } configured)
+        {
+            return;
+        }
+
+        string[] panes = configured.Select(pane => pane.Trim().ToLowerInvariant()).ToArray();
+        if (panes.Length == DefaultRequestPanes.Length && DefaultRequestPanes.All(panes.Contains))
+        {
+            RequestPanes = panes;
+            return;
+        }
+
+        Problem ??= $"settings.toml: panes.requests must name {string.Join(", ", DefaultRequestPanes)} once each";
     }
 
     private int InvalidHistory(int count)

@@ -52,6 +52,11 @@ public readonly record struct StraumrKeyGesture(char? Character, string? Key, Co
         if (remaining.Length == 1 && !char.IsControl(remaining[0]) && !char.IsSurrogate(remaining[0]))
         {
             char character = remaining[0];
+            if ((modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) != 0 && char.IsAsciiLetterUpper(character))
+            {
+                modifiers |= ConsoleModifiers.Shift;
+            }
+
             if ((modifiers & ConsoleModifiers.Shift) != 0)
             {
                 character = char.ToUpperInvariant(character);
@@ -123,15 +128,16 @@ public readonly record struct StraumrKeyGesture(char? Character, string? Key, Co
     public static string Format(char? character, string? key, ConsoleModifiers modifiers)
     {
         bool chord = (modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) != 0;
+        bool shifted = (modifiers & ConsoleModifiers.Shift) != 0;
         bool letter = character is { } pressed && char.IsAsciiLetter(pressed);
-        bool shift = (modifiers & ConsoleModifiers.Shift) != 0 && (chord || !letter);
         return ((modifiers & ConsoleModifiers.Control) != 0 ? "Ctrl+" : "") +
                ((modifiers & ConsoleModifiers.Alt) != 0 ? "Alt+" : "") +
-               (shift ? "Shift+" : "") +
+               (shifted && !letter ? "Shift+" : "") +
                (character switch
                {
                    ' ' => "Space",
-                   { } value when chord && letter => char.ToLowerInvariant(value).ToString(),
+                   { } value when letter && shifted => char.ToUpperInvariant(value).ToString(),
+                   { } value when letter && chord => char.ToLowerInvariant(value).ToString(),
                    { } value => value.ToString(),
                    null => key
                });

@@ -26,7 +26,7 @@ public sealed class SendLogService
     }
 
     public void Complete(long key, int? status = null, bool failed = false, string? note = null, TimeSpan? duration = null,
-        DateTimeOffset? sent = null)
+        DateTimeOffset? sent = null, string? fingerprint = null)
     {
         int index = _entries.FindIndex(entry => entry.Key == key);
         if (index < 0)
@@ -42,7 +42,8 @@ public sealed class SendLogService
             Failed = failed,
             Note = note,
             Duration = duration ?? Stopwatch.GetElapsedTime(entry.StartedTimestamp),
-            Sent = sent
+            Sent = sent,
+            Fingerprint = fingerprint
         };
         Version++;
     }

@@ -22,6 +22,10 @@ public interface IStraumrSettingsService
 
     int ResponseHistory { get; }
 
+    bool ResponseExpandTree { get; }
+
+    IReadOnlyList<string> RequestPanes { get; }
+
     string ResponsesDirectory { get; }
 
     string? Problem { get; }

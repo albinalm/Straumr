@@ -1,9 +1,11 @@
+using System.Text;
 using System.Text.Json;
 using Straumr.Core.Enums;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Commands;
 using XenoAtom.Terminal.UI.Controls;
 using XenoAtom.Terminal.UI.Input;
+using XenoAtom.Terminal.UI.Styling;
 using XenoAtom.Terminal.UI.Text;
 
 namespace Straumr.Console.Tui.Screens.Components.Request;
@@ -13,6 +15,9 @@ internal sealed class JsonTreeView
     private const string RootLabel = "root";
     private const string Placeholder = "…";
     private const string Separator = ": ";
+    private static readonly Rune ObjectIcon = new('◆');
+    private static readonly Rune ArrayIcon = new('≡');
+    private static readonly Rune NoIcon = new(' ');
 
     private static readonly BindingAccessor<bool> Expanded = new("Expanded",
         node => ((JsonTreeNodeModel)node).IsExpanded,
@@ -20,20 +25,23 @@ internal sealed class JsonTreeView
 
     private readonly Action<string, bool> _notify;
     private readonly TreeView _tree = new();
+    private readonly Func<bool> _expandAll;
     private JsonDocument? _document;
 
-    public JsonTreeView(Action<string, bool> notify, Action? open)
+    public JsonTreeView(Action<string, bool> notify, Action? open, Func<bool> expandAll)
     {
         _notify = notify;
+        _expandAll = expandAll;
+        _tree.SetStyle(TreeViewStyle.Default with { IconResolver = (_, icon) => icon ?? NoIcon });
         AddHint("ResourceList.Next", "Next", CommandImportance.Primary, () => Move(_tree.SelectedIndex + 1));
         AddHint("ResourceList.Previous", "Prev", CommandImportance.Primary, () => Move(_tree.SelectedIndex - 1));
         AddHint("ResourceList.First", "First", CommandImportance.Secondary, () => Move(0));
         AddHint("ResourceList.Last", "Last", CommandImportance.Secondary, () => Move(VisibleCount() - 1));
         AddHint("ResponseBody.Copy", "Copy value", CommandImportance.Primary, CopyValue);
         AddHint("ResponseBody.CopyPath", "Copy path", CommandImportance.Primary, CopyPath);
-        AddCommand("JsonTree.ExpandAll", "Expand all", () => SetExpanded(Selected, true));
-        AddCommand("JsonTree.ExpandAll.Shifted", "Expand all", () => SetExpanded(Selected, true), CommandPresentation.None);
-        AddCommand("JsonTree.CollapseAll", "Collapse all", () => SetExpanded(Selected, false));
+        AddCommand("JsonTree.ExpandAll", "Expand all", () => Fold(true));
+        AddCommand("JsonTree.ExpandAll.Shifted", "Expand all", () => Fold(true), CommandPresentation.None);
+        AddCommand("JsonTree.CollapseAll", "Collapse all", () => Fold(false));
         if (open is not null)
         {
             AddCommand("ResponseBody.Open", "Open in editor", open);
@@ -62,14 +70,27 @@ internal sealed class JsonTreeView
             return false;
         }
 
+        if (_document.RootElement.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array))
+        {
+            Clear();
+            return false;
+        }
+
         TreeNode root = Build(_document.RootElement, null, false, string.Empty);
         _tree.Roots.Add(root);
-        root.IsExpanded = true;
-        foreach (TreeNode child in root.Children)
+        if (_expandAll())
         {
-            if (child.Data is JsonTreeNodeModel { IsContainer: true })
+            SetExpanded(root.Data as JsonTreeNodeModel, true);
+        }
+        else
+        {
+            root.IsExpanded = true;
+            foreach (TreeNode child in root.Children)
             {
-                child.IsExpanded = true;
+                if (child.Data is JsonTreeNodeModel { IsContainer: true })
+                {
+                    child.IsExpanded = true;
+                }
             }
         }
 
@@ -91,6 +112,8 @@ internal sealed class JsonTreeView
         model.Node = node;
         if (model.IsContainer)
         {
+            node.Icon = element.ValueKind == JsonValueKind.Array ? ArrayIcon : ObjectIcon;
+            node.IconStyle = Style.None.WithForeground(StraumrStyleService.Muted);
             int count = element.ValueKind == JsonValueKind.Array ? element.GetArrayLength() : element.EnumerateObject().Count();
             node.AddRightVisual(new TextBlock(Badge(element.ValueKind, count)).Style(StraumrStyleService.MutedText));
             if (count > 0)
@@ -105,7 +128,7 @@ internal sealed class JsonTreeView
 
     private void Populate(JsonTreeNodeModel model)
     {
-        if (model.Node is not { } node)
+        if (model.Node is not { } node || !model.IsContainer)
         {
             return;
         }
@@ -164,6 +187,55 @@ internal sealed class JsonTreeView
         JsonValueKind.Null => StraumrStyleService.CodeNull,
         _ => StraumrStyleService.CodePlain
     };
+
+    private void Fold(bool expanded)
+    {
+        TreeNode? node = _tree.SelectedNode;
+        while (node is not null && node.Data is not JsonTreeNodeModel { IsContainer: true })
+        {
+            node = node.Parent;
+        }
+
+        if (node?.Data is not JsonTreeNodeModel container)
+        {
+            return;
+        }
+
+        SetExpanded(container, expanded);
+        int index = 0;
+        foreach (TreeNode root in _tree.Roots)
+        {
+            if (RowOf(root, node, ref index))
+            {
+                Move(index);
+                return;
+            }
+        }
+    }
+
+    private static bool RowOf(TreeNode current, TreeNode target, ref int index)
+    {
+        if (ReferenceEquals(current, target))
+        {
+            return true;
+        }
+
+        index++;
+        if (!current.IsExpanded)
+        {
+            return false;
+        }
+
+        foreach (TreeNode child in current.Children)
+        {
+            if (RowOf(child, target, ref index))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static void SetExpanded(JsonTreeNodeModel? model, bool expanded)
     {

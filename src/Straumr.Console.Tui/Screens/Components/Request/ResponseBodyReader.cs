@@ -21,6 +21,7 @@ internal sealed class ResponseBodyReader
     private readonly ResourceFilterInput _input;
     private readonly Func<int> _limit;
     private readonly Action<string, bool> _notify;
+    private readonly Action? _open;
     private readonly State<bool> _oversized = new(false);
     private readonly State<bool> _querying = new(false);
     private readonly State<string?> _queryError = new(null);
@@ -33,12 +34,13 @@ internal sealed class ResponseBodyReader
     private StraumrResponse? _response;
     private Visual? _text;
 
-    public ResponseBodyReader(Action<string, bool> notify, Func<int> limit, Action? open, Action<ResponseQueryModel> capture)
+    public ResponseBodyReader(Action<string, bool> notify, Func<int> limit, Action? open, Action<ResponseQueryModel> capture, Func<bool> expandTree)
     {
         _notify = notify;
+        _open = open;
         _limit = limit;
         _capture = capture;
-        _tree = new JsonTreeView(notify, open);
+        _tree = new JsonTreeView(notify, open, expandTree);
         _resultView = new ScrollableContent(new ComputedVisual(BuildResult), false);
         _input = new ResourceFilterInput(InputConfig)
         {
@@ -56,7 +58,7 @@ internal sealed class ResponseBodyReader
         _input.AcceptedRouted += (_, _) => Accept();
         _input.CanceledRouted += (_, _) => CloseQuery();
         _status = new TextBlock(StatusText)
-            .Style(() => _queryError.Value is not null && _querying.Value ? StraumrStyleService.RedText : StraumrStyleService.MutedBrightText)
+            .Style(StraumrStyleService.MutedBrightText)
             .Trimming(TextTrimming.EndEllipsis);
     }
 
@@ -92,18 +94,24 @@ internal sealed class ResponseBodyReader
             .Columns(new ColumnDefinition { Width = GridLength.Star() })
             .Rows(
                 new RowDefinition { Height = GridLength.Star() },
-                new RowDefinition().Height(() => _querying.Value ? GridLength.Auto : GridLength.Fixed(0)))
+                new RowDefinition { Height = GridLength.Auto })
             .Cell(new ZStack(
                     _tree.Root.IsVisible(() => _result.Value is null && TreeShown),
                     text.IsVisible(() => _result.Value is null && !TreeShown),
                     _resultView.IsVisible(() => _result.Value is not null))
                 .HorizontalAlignment(Align.Stretch)
                 .VerticalAlignment(Align.Stretch), 0, 0)
-            .Cell(_input, 1, 0)
+            .Cell(_input.MaxHeight(() => _querying.Value ? int.MaxValue : 0), 1, 0)
             .HorizontalAlignment(Align.Stretch)
             .VerticalAlignment(Align.Stretch);
         Root.AddCommand(BuildCommand(TreeCommandId, "Tree / text", ToggleTree,
             () => !_querying.Value && (_treeAvailable.Value || _oversized.Value)));
+        if (_open is { } open)
+        {
+            Root.AddCommand(BuildCommand("ResponseBody.Open", "Open in editor", open,
+                () => !_querying.Value && !string.IsNullOrEmpty(_response?.Content)));
+        }
+
         foreach (string id in (string[])[QueryCommandId, $"{QueryCommandId}.Shifted"])
         {
             Root.AddCommand(BuildCommand(id, "Query", OpenQuery, () => !_querying.Value && _response is not null,
@@ -139,7 +147,9 @@ internal sealed class ResponseBodyReader
     {
         if (_querying.Value)
         {
-            return _queryError.Value ?? (_result.Value is not null ? "query · 1 match" : Pending() ? "Enter runs the regex" : "query");
+            return _result.Value is not null ? "query · 1 match"
+                : Pending() ? "Enter runs the regex"
+                : _queryError.Value is not null ? "query · no match" : "query";
         }
 
         return _oversized.Value ? "too large for the tree · text" : _tree.SelectedPath ?? string.Empty;
@@ -226,6 +236,10 @@ internal sealed class ResponseBodyReader
         if (_result.Value is { } result)
         {
             _capture(result);
+        }
+        else if (_queryError.Value is { } error)
+        {
+            _notify(error, true);
         }
     }
 

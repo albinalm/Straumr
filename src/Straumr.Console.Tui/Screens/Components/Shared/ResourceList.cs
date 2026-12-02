@@ -27,6 +27,7 @@ public sealed partial class ResourceList : Visual, IScrollable
     private static readonly Rune SelectionBar = new('▌');
     private static readonly Rune CurrentDot = new('●');
     private static readonly Rune Blank = new(' ');
+    private bool _clearing;
     private readonly Visual? _emptyContent;
     private readonly string _next;
     private readonly string _previous;
@@ -512,9 +513,16 @@ public sealed partial class ResourceList : Visual, IScrollable
         }
     }
 
+    public void ClearSelection()
+    {
+        _clearing = true;
+        SelectedIndex = -1;
+        _clearing = false;
+    }
+
     partial void OnSelectedIndexChanging(ref int value)
     {
-        value = Count == 0
+        value = Count == 0 || _clearing && value < 0
             ? -1
             : Math.Clamp(value, 0, Count - 1);
     }

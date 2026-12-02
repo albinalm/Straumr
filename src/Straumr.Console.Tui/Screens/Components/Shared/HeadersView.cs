@@ -29,8 +29,7 @@ internal sealed class HeadersView
         Root = new Grid()
             .Columns(new ColumnDefinition { Width = GridLength.Star() })
             .Rows(new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Star() })
-            .Cell(StraumrSurfaceHelpers.Bar(_filter.Root,
-                new TextBlock(() => $" {Counts()} ").Style(StraumrStyleService.TokenChip)), 0, 0)
+            .Cell(FilterBar(), 0, 0)
             .Cell(_content, 1, 0)
             .HorizontalAlignment(Align.Stretch)
             .VerticalAlignment(Align.Stretch);
@@ -90,6 +89,14 @@ internal sealed class HeadersView
         _query.Value = query.Trim();
         _selected.Value = 0;
         _content.ScrollOffset = 0;
+    }
+
+    private Visual FilterBar()
+    {
+        Visual bar = StraumrSurfaceHelpers.Bar(_filter.Root, new TextBlock(() => $" {Counts()} ").Style(StraumrStyleService.TokenChip));
+        return StraumrStyleService.IsModern
+            ? bar.MaxHeight(() => _filter.IsEditing || _query.Value.Length > 0 ? int.MaxValue : 0)
+            : bar;
     }
 
     private string Counts() =>

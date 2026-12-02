@@ -7,6 +7,7 @@ using XenoAtom.Terminal.UI.Commands;
 using XenoAtom.Terminal.UI.Controls;
 using XenoAtom.Terminal.UI.Geometry;
 using XenoAtom.Terminal.UI.Input;
+using XenoAtom.Terminal.UI.Styling;
 
 namespace Straumr.Console.Tui.Screens.Components.Shared;
 
@@ -25,6 +26,7 @@ internal sealed class QuickStartView
                                      """;
     private readonly Button _back;
     private readonly Padder _card;
+    private readonly bool _modern;
     private readonly Button _next;
     private readonly State<string> _nextLabel = new("Next");
     private readonly State<string> _problem = new("");
@@ -50,6 +52,7 @@ internal sealed class QuickStartView
         _session = session;
         _theme = theme;
         _snapshotViewport = snapshotViewport;
+        _modern = StraumrStyleService.IsModern;
         Group frame = new Group().Padding(new Thickness(0)).Style(StraumrStyleService.WindowGroup)
             .HorizontalAlignment(Align.Stretch).VerticalAlignment(Align.Stretch);
         Root = frame;
@@ -60,34 +63,7 @@ internal sealed class QuickStartView
         _back.Click(Back);
         ButtonRowHelpers.Hover(_back, _next);
         HStack buttons = new HStack(_back, _next).Spacing(2).HorizontalAlignment(Align.Center);
-        Grid column = new Grid()
-            .Columns(new ColumnDefinition { Width = GridLength.Star() })
-            .Rows(new RowDefinition { Height = GridLength.Star() },
-                new RowDefinition { Height = GridLength.Auto },
-                new RowDefinition { Height = GridLength.Auto },
-                new RowDefinition { Height = GridLength.Auto })
-            .Cell(new FlexiblePane(_card), 0, 0)
-            .Cell(new TextBlock(() => _problem.Value).Style(StraumrStyleService.RedText).Trimming(TextTrimming.EndEllipsis)
-                .MinHeight(1).MaxHeight(1), 1, 0)
-            .Cell(buttons, 2, 0)
-            .Cell(new TextBlock(() => _progress.Value).Style(StraumrStyleService.BrandText)
-                .HorizontalAlignment(Align.Center), 3, 0)
-            .MinWidth(() => Math.Max(1, Math.Min(66, Columns - 6)))
-            .MaxWidth(66)
-            .MinHeight(() => Math.Max(5, Math.Min(20, Rows - 6)))
-            .MaxHeight(() => Math.Max(5, Math.Min(20, Rows - 6)))
-            .HorizontalAlignment(Align.Center).VerticalAlignment(Align.Center);
-        HintBar hints = new HintBar().Style(StraumrStyleService.CommandBar)
-            .MinHeight(() => Math.Min(Math.Max(1, Rows / 3), (100 + Math.Max(1, Columns - 4) - 1) / Math.Max(1, Columns - 4)));
-        Grid shell = new Grid()
-            .Columns(new ColumnDefinition { Width = GridLength.Star() })
-            .Rows(new RowDefinition { Height = GridLength.Star() },
-                new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto })
-            .Cell(new FlexiblePane(column), 0, 0)
-            .Cell(StraumrSurfaceHelpers.HorizontalDivider(), 1, 0)
-            .Cell(StraumrSurfaceHelpers.Inset(hints, StraumrSurfaceHelpers.RowInset), 2, 0)
-            .HorizontalAlignment(Align.Stretch).VerticalAlignment(Align.Stretch);
-        frame.Content = shell;
+        frame.Content = _modern ? ModernShell(buttons) : ClassicShell(buttons);
         ShowCard();
     }
 
@@ -97,6 +73,55 @@ internal sealed class QuickStartView
 
     private int Columns => _snapshotViewport?.Width ?? TerminalViewportHelpers.Columns(_card);
     private int Rows => _snapshotViewport?.Height ?? TerminalViewportHelpers.Rows(_card);
+
+    private Grid Column(Visual buttons, int reserved) => new Grid()
+        .Columns(new ColumnDefinition { Width = GridLength.Star() })
+        .Rows(new RowDefinition { Height = GridLength.Star() },
+            new RowDefinition { Height = GridLength.Auto },
+            new RowDefinition { Height = GridLength.Auto },
+            new RowDefinition { Height = GridLength.Auto })
+        .Cell(new FlexiblePane(_card), 0, 0)
+        .Cell(new TextBlock(() => _problem.Value).Style(StraumrStyleService.RedText).Trimming(TextTrimming.EndEllipsis)
+            .MinHeight(1).MaxHeight(1), 1, 0)
+        .Cell(buttons, 2, 0)
+        .Cell(new TextBlock(() => _progress.Value).Style(StraumrStyleService.BrandText)
+            .HorizontalAlignment(Align.Center), 3, 0)
+        .MinWidth(() => Math.Max(1, Math.Min(66, Columns - 6)))
+        .MaxWidth(66)
+        .MinHeight(() => Math.Max(5, Math.Min(20, Rows - reserved)))
+        .MaxHeight(() => Math.Max(5, Math.Min(20, Rows - reserved)))
+        .HorizontalAlignment(Align.Center).VerticalAlignment(Align.Center);
+
+    private Visual ModernShell(Visual buttons)
+    {
+        Visual footer = new Grid()
+            .Columns(new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = GridLength.Star() })
+            .Rows(new RowDefinition { Height = GridLength.Auto })
+            .ColumnGap(3)
+            .Cell(new TextBlock("quick start").Style(StraumrStyleService.MutedText), 0, 0)
+            .Cell(new HintBar().Style(StraumrStyleService.CommandBar), 0, 1)
+            .HorizontalAlignment(Align.Stretch);
+        return new Grid()
+            .Columns(new ColumnDefinition { Width = GridLength.Star() })
+            .Rows(new RowDefinition { Height = GridLength.Star() }, new RowDefinition { Height = GridLength.Auto })
+            .Cell(new FlexiblePane(Column(buttons, 4)), 0, 0)
+            .Cell(StraumrSurfaceHelpers.Inset(footer, StraumrSurfaceHelpers.RowInset), 1, 0)
+            .HorizontalAlignment(Align.Stretch).VerticalAlignment(Align.Stretch);
+    }
+
+    private Visual ClassicShell(Visual buttons)
+    {
+        HintBar hints = new HintBar().Style(StraumrStyleService.CommandBar)
+            .MinHeight(() => Math.Min(Math.Max(1, Rows / 3), (100 + Math.Max(1, Columns - 4) - 1) / Math.Max(1, Columns - 4)));
+        return new Grid()
+            .Columns(new ColumnDefinition { Width = GridLength.Star() })
+            .Rows(new RowDefinition { Height = GridLength.Star() },
+                new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto })
+            .Cell(new FlexiblePane(Column(buttons, 6)), 0, 0)
+            .Cell(StraumrSurfaceHelpers.HorizontalDivider(), 1, 0)
+            .Cell(StraumrSurfaceHelpers.Inset(hints, StraumrSurfaceHelpers.RowInset), 2, 0)
+            .HorizontalAlignment(Align.Stretch).VerticalAlignment(Align.Stretch);
+    }
 
     internal void Advance() => _advance = true;
 
@@ -327,15 +352,33 @@ internal sealed class QuickStartView
         _focus = true;
     }
 
-    private Visual Welcome() => new VStack(
-            new VStack(Wordmark.Split('\n').Select(line => (Visual)new TextBlock(line.TrimEnd())
-                    .Style(StraumrStyleService.BrandText)).ToArray())
-                .HorizontalAlignment(Align.Center).IsVisible(() => Columns >= 56 && Rows >= 23),
-            new TextBlock("Straumr").Style(StraumrStyleService.BrandText).HorizontalAlignment(Align.Center)
-                .IsVisible(() => Columns < 56 || Rows < 23),
-            new TextBlock("Quick start guide").Style(StraumrStyleService.PrimaryText).Wrap(true)
-                .HorizontalAlignment(Align.Center))
-        .Spacing(1).HorizontalAlignment(Align.Center).VerticalAlignment(Align.Center);
+    private Visual Welcome()
+    {
+        if (!_modern)
+        {
+            return new VStack(
+                    new VStack(WordmarkLines(StraumrStyleService.BrandText)).HorizontalAlignment(Align.Center).IsVisible(() => Columns >= 56 && Rows >= 23),
+                    new TextBlock("Straumr").Style(StraumrStyleService.BrandText).HorizontalAlignment(Align.Center)
+                        .IsVisible(() => Columns < 56 || Rows < 23),
+                    new TextBlock("Quick start guide").Style(StraumrStyleService.PrimaryText).Wrap(true)
+                        .HorizontalAlignment(Align.Center))
+                .Spacing(1).HorizontalAlignment(Align.Center).VerticalAlignment(Align.Center);
+        }
+
+        bool Large() => Columns >= 56 && Rows >= 20;
+        int width = Wordmark.Split('\n').Max(line => line.TrimEnd().Length);
+        return new VStack(
+                new VStack(new VStack(WordmarkLines(StraumrStyleService.AccentText)), new WaveVisual(width, 2)).HorizontalAlignment(Align.Center).IsVisible(Large),
+                new VStack(
+                        new TextBlock("Straumr").Style(StraumrStyleService.AccentText).HorizontalAlignment(Align.Center),
+                        new WaveVisual(15, 1))
+                    .HorizontalAlignment(Align.Center).IsVisible(() => !Large()),
+                new TextBlock("Quick start guide").Style(StraumrStyleService.BrightText).Wrap(true).HorizontalAlignment(Align.Center))
+            .Spacing(1).HorizontalAlignment(Align.Stretch).VerticalAlignment(Align.Center);
+    }
+
+    private static Visual[] WordmarkLines(TextBlockStyle style) =>
+        Wordmark.Split('\n').Select(line => (Visual)new TextBlock(line.TrimEnd()).Style(style)).ToArray();
 
     private Visual Presets()
     {

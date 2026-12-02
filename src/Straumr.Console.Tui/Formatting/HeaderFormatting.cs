@@ -1,10 +1,39 @@
+using System.Text;
 using Straumr.Core.Helpers;
+using Straumr.Core.Models;
 
 namespace Straumr.Console.Tui.Formatting;
 
 internal static class HeaderFormatting
 {
-    public const string NotRecorded = "Not recorded. Sent headers are not kept with the request; send it again to see them.";
+    public const string NotRecorded = "Not recorded for this response. Send the request again to see them.";
+    public const string NoneSent = "No headers were sent.";
+
+    public static string SentRequest(StraumrResponse response, IReadOnlyDictionary<string, string> configured)
+    {
+        if (!response.RequestHeadersRecorded)
+        {
+            return NotRecorded;
+        }
+
+        StringBuilder text = new();
+        if (response.RequestMethod is { } method)
+        {
+            text.Append(method).Append(' ').Append(response.RequestUrl).Append('\n');
+        }
+
+        foreach (KeyValuePair<string, string> header in Sent(response.RequestHeaders, configured))
+        {
+            text.Append(header.Key).Append(": ").Append(header.Value).Append('\n');
+        }
+
+        if (response.RequestBody is { Length: > 0 } body)
+        {
+            text.Append('\n').Append(body);
+        }
+
+        return text.Length == 0 ? NoneSent : text.ToString().TrimEnd('\n');
+    }
 
     public static IReadOnlyList<KeyValuePair<string, string>> Rows(
         IEnumerable<KeyValuePair<string, string>> headers) =>

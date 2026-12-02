@@ -150,7 +150,14 @@ public partial class StraumrRequestService(
             return;
         }
 
-        request.LastResponse = response;
+        request.LastResponse = response is null ? null : response with
+        {
+            RequestHeaders = null,
+            RequestMethod = null,
+            RequestUrl = null,
+            RequestBody = null,
+            Request = null
+        };
         await fileService.WriteStraumrModelAsync(
             fullPath, request, StraumrJsonContext.Default.StraumrRequest, false, cancellationToken);
         if (response is not null)
@@ -314,6 +321,8 @@ public partial class StraumrRequestService(
             await CaptureAsync(workspace, request, response, cancellationToken);
         }
         response.Warnings = warnings.Concat(_resolution.Value!.Notices).Distinct(StringComparer.Ordinal).ToList();
+        response.RequestFingerprint = RequestFingerprintHelpers.Compute(request);
+        response.RequestSnapshot = StraumrRequestSnapshot.From(request);
         return response;
     }
 
@@ -470,6 +479,7 @@ public partial class StraumrRequestService(
                 .SendAsync(networkRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .WithMetrics(cancellationToken, progress);
             PopulateRequestMetadata(response, networkRequest);
+            response.RequestBody = request.BodyType == BodyType.None ? null : request.Bodies.GetValueOrDefault(request.BodyType);
             return response;
         }
         finally
@@ -495,6 +505,9 @@ public partial class StraumrRequestService(
         }
 
         response.RequestHeaders = requestHeaders;
+        response.RequestHeadersRecorded = true;
+        response.RequestMethod = networkRequest.Method.Method;
+        response.RequestUrl = networkRequest.RequestUri?.ToString();
     }
 
     private async Task<StraumrRequest> ResolveReferencesAsync(

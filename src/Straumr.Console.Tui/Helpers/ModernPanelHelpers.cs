@@ -14,8 +14,6 @@ internal static class ModernPanelHelpers
 
     private const int HalfShare = 3;
 
-    private const int CollapsedRows = 2;
-
     private const int FooterRows = 8;
 
     public static Visual Title(string text) => new TextBlock(text).Style(StraumrStyleService.BrightText);
@@ -31,9 +29,9 @@ internal static class ModernPanelHelpers
         Visual body = new Grid()
             .Columns(new ColumnDefinition { Width = GridLength.Star() })
             .Rows(
-                new RowDefinition().Height(() => filter.Root.Owns() || filter.Text.Length > 0 ? GridLength.Auto : GridLength.Fixed(0)),
+                new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition { Height = GridLength.Star() })
-            .Cell(filter.Root, 0, 0)
+            .Cell(filter.Root.MaxHeight(() => filter.IsEditing ? int.MaxValue : 0), 0, 0)
             .Cell(new ComputedVisual(() => content())
                 .HorizontalAlignment(Align.Stretch)
                 .VerticalAlignment(Align.Stretch), 1, 0)
@@ -43,21 +41,50 @@ internal static class ModernPanelHelpers
         return new PanelModel(body, Title(title))
         {
             TopRight = count,
-            BottomLeft = () => filter.Text.Length == 0 || filter.Root.Owns() ? null : query
+            BottomLeft = () => filter.Text.Length == 0 || filter.IsEditing ? null : query
         };
     }
 
-    public static Visual Detail(Func<Visual?> head, Visual body, bool fill = true) =>
-        new Grid()
+    public static Visual Detail(Func<Visual?> head, Visual body, bool fill = true)
+    {
+        Padder none = new Padder().Padding(new Thickness(0));
+        Padder? wrapper = null;
+
+        Visual Wrap()
+        {
+            if (head() is not { } visual)
+            {
+                return none;
+            }
+
+            if (wrapper?.Content == visual)
+            {
+                return wrapper;
+            }
+
+            wrapper = new Padder(visual).Padding(new Thickness(0, 0, 0, 1)).HorizontalAlignment(Align.Stretch);
+            return wrapper;
+        }
+
+        return new Grid()
             .Columns(new ColumnDefinition { Width = GridLength.Star() })
             .Rows(
                 new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition { Height = fill ? GridLength.Star() : GridLength.Auto })
-            .Cell(new ComputedVisual(() => head() is { } visual
-                    ? new Padder(visual).Padding(new Thickness(0, 0, 0, 1)).HorizontalAlignment(Align.Stretch)
-                    : new Padder().Padding(new Thickness(0)))
-                .HorizontalAlignment(Align.Stretch), 0, 0)
+            .Cell(new ComputedVisual(Wrap).HorizontalAlignment(Align.Stretch), 0, 0)
             .Cell(body, 1, 0)
+            .HorizontalAlignment(Align.Stretch)
+            .VerticalAlignment(Align.Stretch);
+    }
+
+    public static Visual Loading(Visual content, Func<bool> covered) =>
+        new ZStack(
+                new Padder(content).Padding(new Thickness(0)).HorizontalAlignment(Align.Stretch).VerticalAlignment(Align.Stretch)
+                    .IsVisible(() => !covered()),
+                ResourceScreenLayoutHelpers.Message(new HStack(
+                        new Spinner().Style(StraumrStyleService.BusySpinner),
+                        new TextBlock("loading").Style(StraumrStyleService.MutedText))
+                    .Spacing(1)).IsVisible(covered))
             .HorizontalAlignment(Align.Stretch)
             .VerticalAlignment(Align.Stretch);
 
@@ -97,15 +124,17 @@ internal static class ModernPanelHelpers
         params PanelModel[] detail)
     {
         Func<int> total = () => 0;
-        var listBox = new PanelBox(1, list, () => total());
-        PanelBox[] details = detail.Select((panel, index) => new PanelBox(index + 2, panel, () => total())).ToArray();
-        PanelBox? footerBox = listFooter is null ? null : new PanelBox(details.Length + 2, listFooter, () => total());
-        var emptyBox = new PanelBox(2, empty, () => total());
-        ResponsivePanels layout = null!;
+        int[] numbers = Numbers([list, .. detail, .. listFooter is null ? (PanelModel[])[] : [listFooter]]);
+        var listBox = new PanelBox(numbers[0], list, () => total());
+        PanelBox[] details = detail.Select((panel, index) => new PanelBox(numbers[index + 1], panel, () => total())).ToArray();
+        PanelBox? footerBox = listFooter is null ? null : new PanelBox(numbers[^1], listFooter, () => total());
+        var emptyBox = new PanelBox(details.Length == 0 ? 2 : details.Min(box => box.Number), empty, () => total());
+        var arrangement = new State<PanelArrangement>(PanelArrangement.Wide);
+        var roomy = new State<bool>(true);
         bool listLast = true;
         int detailLast = 0;
 
-        bool FooterShown() => footerBox is not null && layout.Roomy.Value && layout.Arrangement.Value != PanelArrangement.Stacked;
+        bool FooterShown() => footerBox is not null && roomy.Value && arrangement.Value != PanelArrangement.Stacked;
 
         bool ShowList()
         {
@@ -140,34 +169,27 @@ internal static class ModernPanelHelpers
 
         bool Full() => Active().Level == PanelZoomLevel.Full;
 
-        Visual stack = Stack(splits, details, Active, () => layout.Arrangement.Value == PanelArrangement.Single, FocusedDetail);
+        Visual stack = Stack(splits, details, Active, () => arrangement.Value == PanelArrangement.Single, FocusedDetail);
         Visual detailColumn = new FlexiblePane(new ComputedVisual(() => hasDetail() ? stack : emptyBox.Root)
             .HorizontalAlignment(Align.Stretch)
             .VerticalAlignment(Align.Stretch));
 
         Visual listColumn = footerBox is null
             ? new FlexiblePane(listBox.Root)
-            : new Grid()
-                .Columns(new ColumnDefinition { Width = GridLength.Star() })
-                .Rows(
-                    new RowDefinition { Height = GridLength.Star() },
-                    new RowDefinition().Height(() => FooterShown() ? GridLength.Fixed(FooterRows) : GridLength.Fixed(0)))
-                .Cell(new FlexiblePane(listBox.Root), 0, 0)
-                .Cell(footerBox.Root.IsVisible(FooterShown), 1, 0)
-                .HorizontalAlignment(Align.Stretch)
-                .VerticalAlignment(Align.Stretch);
+            : new PanelStack([new FlexiblePane(listBox.Root), footerBox.Root.IsVisible(FooterShown)],
+                index => index == 0 ? GridLength.Star() : GridLength.Fixed(FooterShown() ? FooterRows : 0));
 
-        layout = new ResponsivePanels(listColumn, detailColumn, splits, Full, ShowList);
+        var layout = new ResponsivePanels(listColumn, detailColumn, splits, Full, ShowList, arrangement, roomy);
 
         IReadOnlyList<PanelBox> Panels()
         {
-            PanelBox[] shown = hasDetail() ? [listBox, .. details] : [listBox, .. details.Select(_ => emptyBox)];
-            return FooterShown() ? [.. shown, footerBox!] : shown;
+            PanelBox[] shown = hasDetail() ? [listBox, .. details] : [listBox, emptyBox];
+            return (FooterShown() ? [.. shown, footerBox!] : shown).OrderBy(box => box.Number).ToList();
         }
 
-        total = () => layout.Arrangement.Value == PanelArrangement.Single ? Panels().Count : 0;
+        total = () => arrangement.Value == PanelArrangement.Single ? Panels().Max(box => box.Number ?? 0) : 0;
 
-        filter.AttachCommands(layout);
+        filter.AttachCommands(listBox.Root);
         AttachResizeCommands(layout, splits, filter, detailColumn);
         AttachFocusCommands(layout, Panels, () => zoom.Value = ZoomModel.None);
         AttachZoomCommand(layout, zoom, details, hasDetail);
@@ -178,7 +200,7 @@ internal static class ModernPanelHelpers
     {
         for (int number = 1; number <= PanelCount; number++)
         {
-            int index = number - 1;
+            int panel = number;
             string id = $"Straumr.FocusPanel{number}";
             layout.AddCommand(new Command
             {
@@ -187,15 +209,71 @@ internal static class ModernPanelHelpers
                 Gesture = TuiKeybindHelpers.Get(id),
                 Importance = CommandImportance.Tertiary,
                 Presentation = CommandPresentation.None,
-                CanExecute = _ => StraumrStyleService.IsModern && !layout.IsTyping() && index < panels().Count,
-                IsVisible = _ => StraumrStyleService.IsModern && !layout.IsTyping() && index < panels().Count,
+                CanExecute = _ => StraumrStyleService.IsModern && !layout.IsTyping() && Panel(panels(), panel) is not null,
+                IsVisible = _ => StraumrStyleService.IsModern && !layout.IsTyping() && Panel(panels(), panel) is not null,
                 ConsumesGestureWhenUnavailable = false,
                 Execute = _ =>
                 {
                     unzoom?.Invoke();
-                    panels()[index].Focus();
+                    Panel(panels(), panel)?.Focus();
                 }
             });
+        }
+
+        foreach ((string id, string label, int step) in ((string, string, int)[])
+                 [("Straumr.NextPane", "Next pane", 1), ("Straumr.PreviousPane", "Previous pane", -1)])
+        {
+            foreach (string commandId in (string[])[id, id + "Alternate"])
+            {
+                layout.AddCommand(new Command
+                {
+                    Id = commandId,
+                    LabelMarkup = label,
+                    Gesture = TuiKeybindHelpers.Get(commandId),
+                    Importance = CommandImportance.Secondary,
+                    Presentation = commandId == id ? CommandPresentation.CommandBar : TuiKeybindHelpers.SecondaryPresentation(id),
+                    CanExecute = _ => StraumrStyleService.IsModern && !layout.IsTyping(),
+                    IsVisible = _ => StraumrStyleService.IsModern && !layout.IsTyping(),
+                    ConsumesGestureWhenUnavailable = false,
+                    Execute = _ => StepPanel(panels(), step, unzoom)
+                });
+            }
+        }
+    }
+
+    private static PanelBox? Panel(IReadOnlyList<PanelBox> panels, int number) =>
+        panels.FirstOrDefault(box => box.Number == number);
+
+    private static int[] Numbers(IReadOnlyList<PanelModel> panels)
+    {
+        int[] ranked = Enumerable.Range(0, panels.Count).OrderBy(index => panels[index].Number ?? index + 1).ToArray();
+        int[] numbers = new int[panels.Count];
+        for (int rank = 0; rank < ranked.Length; rank++)
+        {
+            numbers[ranked[rank]] = rank + 1;
+        }
+
+        return numbers;
+    }
+
+    private static void StepPanel(IReadOnlyList<PanelBox> panels, int step, Action? unzoom)
+    {
+        int current = panels.ToList().FindIndex(panel => panel.Root.Owns());
+        for (int offset = 1; offset <= panels.Count; offset++)
+        {
+            int index = current < 0
+                ? step > 0 ? offset - 1 : panels.Count - offset
+                : ((current + step * offset) % panels.Count + panels.Count) % panels.Count;
+            if (index == current)
+            {
+                return;
+            }
+
+            unzoom?.Invoke();
+            if (panels[index].Focus())
+            {
+                return;
+            }
         }
     }
 
@@ -238,20 +316,10 @@ internal static class ModernPanelHelpers
         {
             { Level: PanelZoomLevel.Normal } => Normal(index),
             { Level: PanelZoomLevel.Half, Panel: var panel } => index == panel ? GridLength.Star(HalfShare) : GridLength.Star(1),
-            { Panel: var panel } => index == panel ? GridLength.Star() : GridLength.Fixed(CollapsedRows)
+            { Panel: var panel } => index == panel ? GridLength.Star() : GridLength.Fixed(0)
         };
 
-        Grid stack = new Grid()
-            .Columns(new ColumnDefinition { Width = GridLength.Star() })
-            .Rows(panels.Select((_, index) => new RowDefinition().Height(() => Height(index))).ToArray())
-            .HorizontalAlignment(Align.Stretch)
-            .VerticalAlignment(Align.Stretch);
-        for (int index = 0; index < panels.Length; index++)
-        {
-            stack.Cell(panels[index].Root, index, 0);
-        }
-
-        return stack;
+        return new PanelStack(panels.Select(panel => panel.Root).ToArray(), Height);
     }
 
     private static void AttachResizeCommands(Visual layout, PaneSplits splits, ResourceFilter filter, Visual detailColumn)

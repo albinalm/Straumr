@@ -12,8 +12,8 @@ public sealed class StraumrSettings
 
         # The theme. Either a built-in or custom name, or a path to a theme file.
         #
-        #   "terminal"   follow the terminal's own colours and palette (default)
-        #   "straumr"   the dark blue Straumr palette
+        #   "straumr"    the dark blue Straumr palette (default)
+        #   "terminal"   follow the terminal's own colours and palette
         #
         # A custom theme name is looked up in ~/.straumr/themes; `.toml` may be omitted:
         #
@@ -28,7 +28,7 @@ public sealed class StraumrSettings
         #
         # To start from the dark palette instead, `:theme export straumr` writes it out as a file
         # to copy and change.
-        theme = "terminal"
+        theme = "straumr"
 
         # The interface layout, and whether it moves. Both normally come from the theme; set them
         # here to keep your choice whichever theme is active.
@@ -96,12 +96,26 @@ public sealed class StraumrSettings
         #
         #   store-limit = 4096
 
+        # Whether a JSON body opens in the v2 tree with every level expanded. Off, the tree opens
+        # the top level and the objects and arrays directly under it. `+` and `-` expand or
+        # collapse everything under the selected node either way. Default: false.
+        #
+        #   expand-tree = true
+
         # How many sent responses each request remembers, newest first. The v2 layout steps through
         # them in the Response panel. They are kept in responses/ beside this file, never in the
         # workspace, so a workspace under version control does not collect response bodies. Each
         # one is held to store-limit. 0 keeps no history. Default: 20.
         #
         #   history = 50
+
+        [panes]
+        # The order of the panes on the Requests screen in the v2 layout: their numbers, which
+        # number key focuses each, and the order the next- and previous-pane keys step through.
+        # Name all four once each: list, response, log, request.
+        # Default: ["list", "response", "log", "request"].
+        #
+        #   requests = ["list", "request", "response", "log"]
 
         [keybinds]
         # Override only the actions you want to change. Everything else keeps its default.
@@ -134,6 +148,9 @@ public sealed class StraumrSettings
 
     [TomlPropertyName("response")]
     public StraumrResponseSettings Response { get; set; } = new();
+
+    [TomlPropertyName("panes")]
+    public StraumrPaneSettings Panes { get; set; } = new();
 
     [TomlPropertyName("keybinds")]
     public Dictionary<string, string> Keybinds { get; set; } = new(StringComparer.Ordinal);

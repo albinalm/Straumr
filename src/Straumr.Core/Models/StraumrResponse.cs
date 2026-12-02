@@ -25,6 +25,18 @@ public class StraumrResponse
     public IReadOnlyDictionary<string, IEnumerable<string>> RequestHeaders { get; internal set; } =
         new Dictionary<string, IEnumerable<string>>();
 
+    public bool RequestHeadersRecorded { get; internal set; }
+
+    public string? RequestMethod { get; internal set; }
+
+    public string? RequestUrl { get; internal set; }
+
+    public string? RequestBody { get; internal set; }
+
+    public string? RequestFingerprint { get; internal set; }
+
+    public StraumrRequestSnapshot? RequestSnapshot { get; internal set; }
+
     public IReadOnlyList<string> Warnings { get; internal set; } = [];
 
     public long Bytes =>

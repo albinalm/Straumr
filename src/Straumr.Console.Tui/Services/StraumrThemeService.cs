@@ -5,12 +5,12 @@ namespace Straumr.Console.Tui.Services;
 
 public static class StraumrThemeService
 {
-    public const string DefaultReference = BuiltInThemeHelpers.TerminalName;
+    public const string DefaultReference = BuiltInThemeHelpers.StraumrName;
 
     private static readonly Dictionary<string, string> Sources = new(StringComparer.OrdinalIgnoreCase)
     {
-        [BuiltInThemeHelpers.TerminalName] = BuiltInThemeHelpers.Terminal,
-        [BuiltInThemeHelpers.StraumrName] = BuiltInThemeHelpers.Straumr
+        [BuiltInThemeHelpers.StraumrName] = BuiltInThemeHelpers.Straumr,
+        [BuiltInThemeHelpers.TerminalName] = BuiltInThemeHelpers.Terminal
     };
 
     private static readonly Func<StraumrPaletteModel, Color>[] Inherited =

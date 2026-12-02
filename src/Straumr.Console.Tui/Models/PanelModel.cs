@@ -11,4 +11,5 @@ internal sealed record PanelModel(Visual Content, Visual Title)
     public Func<Visual?>? BottomRight { get; init; }
     public GridLength Height { get; init; } = GridLength.Star();
     public Func<Visual>? FocusTarget { get; init; }
+    public int? Number { get; init; }
 }

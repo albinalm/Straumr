@@ -54,13 +54,19 @@ internal static class StraumrHeaderHelpers
 
     private static Visual Modern() => new Padder().Padding(new Thickness(0));
 
-    private static Visual MenuButton(Func<IEnumerable<MenuItem>> screenMenu)
+    public static Visual MenuButton(Func<IEnumerable<MenuItem>> screenMenu, bool above = false)
     {
         var button = new ChromeButton(MenuGlyph);
         button.SetStyle(StraumrStyleService.Button);
         button.SetStyle(StraumrStyleService.Menu);
-        button.Click(() => ContextMenuService.Show(
-            button, screenMenu(), button.Bounds.X, button.Bounds.Y));
+        button.Click(() =>
+        {
+            Popup menu = ContextMenuService.Show(button, screenMenu(), button.Bounds.X, button.Bounds.Y);
+            if (above)
+            {
+                menu.Placement = PopupPlacement.Above;
+            }
+        });
 
         return button;
     }

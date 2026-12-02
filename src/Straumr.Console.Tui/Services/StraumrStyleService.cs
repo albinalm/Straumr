@@ -9,7 +9,7 @@ internal static class StraumrStyleService
 {
     private static StraumrStyleSetModel _set = Build(StraumrThemeService.DefaultReference);
 
-    public static string ThemeName { get; private set; } = "Terminal";
+    public static string ThemeName { get; private set; } = "Straumr";
 
     public static Theme FrameworkTheme => _set.FrameworkTheme;
 

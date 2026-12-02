@@ -75,6 +75,8 @@ internal sealed class ResourceFilter
 
     public string Text => _editor.Text ?? string.Empty;
 
+    public bool IsEditing => _editor.HasFocus;
+
     public void Clear()
     {
         _editor.Text = string.Empty;

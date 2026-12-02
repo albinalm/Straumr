@@ -19,18 +19,21 @@ internal sealed class ResponsivePanels : Visual
     private PanelArrangement _arrangement = PanelArrangement.Wide;
     private bool _roomy = true;
 
-    public ResponsivePanels(Visual list, Visual detail, PaneSplits splits, Func<bool> full, Func<bool> showList)
+    public ResponsivePanels(Visual list, Visual detail, PaneSplits splits, Func<bool> full, Func<bool> showList,
+        State<PanelArrangement> arrangement, State<bool> roomy)
     {
         (_list, _detail, _splits, _full, _showList) = (list, detail, splits, full, showList);
+        (Arrangement, Roomy) = (arrangement, roomy);
+        (_arrangement, _roomy) = (arrangement.Value, roomy.Value);
         AttachChild(list);
         AttachChild(detail);
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
     }
 
-    public State<PanelArrangement> Arrangement { get; } = new(PanelArrangement.Wide);
+    public State<PanelArrangement> Arrangement { get; }
 
-    public State<bool> Roomy { get; } = new(true);
+    public State<bool> Roomy { get; }
 
     protected override int ChildrenCount => 2;
 

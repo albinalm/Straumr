@@ -114,16 +114,12 @@ public sealed class StraumrTuiApp
         _prompt = new CommandPrompt(_commands.Complete, _submitted.Enqueue);
 
         Visual footer = StraumrFooterHelpers.Create(
-            () =>
-            [
-                (_activeWorkspaceName.Value ?? "no workspace",
-                    _activeWorkspaceName.Value is null ? StraumrStyleService.MutedText : StraumrStyleService.GreenText),
-                (StraumrHeaderHelpers.ScreenName(_currentScreen.Value), StraumrStyleService.BrightText)
-            ],
+            () => _activeWorkspaceName.Value,
             () => _message.Value.Message,
             () => _message.Value.IsError ? StraumrStyleService.RedText : StraumrStyleService.MutedText,
             _prompt.Root,
-            () => _prompt.IsOpen);
+            () => _prompt.IsOpen,
+            BuildScreenMenu);
 
         Grid shell = new Grid()
             .Columns(new ColumnDefinition { Width = GridLength.Star() })
@@ -240,6 +236,7 @@ public sealed class StraumrTuiApp
         if (!_initialized)
         {
             _initialized = true;
+            _focusAfterNavigation = true;
             await _screen.LoadAsync(token);
             AnnouncePending();
             await SetActiveWorkspaceAsync(_screen.ActiveWorkspaceName, token);
@@ -804,6 +801,18 @@ public sealed class StraumrTuiApp
         app.AddGlobalCommand(BuildSurfaceCommand($"{KeysPopup.CommandId}.Shifted", "Keys", () => ShowKeys(app), true));
         app.AddGlobalCommand(BuildSurfaceCommand(FinderDialog.CommandId, "Find", ShowFinder));
         app.AddGlobalCommand(BuildSurfaceCommand(SwitchWorkspaceCommandId, "Workspace", () => _switchRequested = true));
+        app.AddGlobalCommand(new Command
+        {
+            Id = HintBar.MoreCommandId,
+            LabelMarkup = "More keys",
+            Gesture = TuiKeybindHelpers.Get(HintBar.MoreCommandId),
+            Importance = CommandImportance.Secondary,
+            Presentation = CommandPresentation.None,
+            CanExecute = _ => StraumrStyleService.IsModern && !_prompt.IsOpen && !IsTyping,
+            IsVisible = _ => StraumrStyleService.IsModern && !IsTyping,
+            ConsumesGestureWhenUnavailable = false,
+            Execute = _ => HintBar.ToggleExpanded()
+        });
 
         if (_focusOnAttach is not { } focusTarget)
         {

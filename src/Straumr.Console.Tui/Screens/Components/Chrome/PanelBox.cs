@@ -13,6 +13,7 @@ internal sealed class PanelBox
     public PanelBox(int? number, PanelModel model, Func<int>? total = null)
     {
         _model = model;
+        Number = number;
         Group group = new Group()
             .Padding(ContentInset)
             .Content(model.Content)
@@ -56,6 +57,8 @@ internal sealed class PanelBox
     public Visual Content => _model.Content;
 
     public GridLength Height => _model.Height;
+
+    public int? Number { get; }
 
     public bool Focus()
     {

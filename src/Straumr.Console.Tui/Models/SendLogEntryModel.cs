@@ -8,4 +8,5 @@ public sealed record SendLogEntryModel(long Key, DateTimeOffset Started, long St
     public string? Note { get; init; }
     public TimeSpan? Duration { get; init; }
     public DateTimeOffset? Sent { get; init; }
+    public string? Fingerprint { get; init; }
 }
