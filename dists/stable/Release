@@ -5,20 +5,20 @@ Codename: stable
 Architectures: amd64
 Components: main
 Description: Straumr APT repository
-Date: Tue, 01 Dec 2026 15:17:34 +0000
+Date: Wed, 02 Dec 2026 16:06:05 +0000
 MD5Sum:
- 006a971817b8acb8f281ca31bb72d719              174 Release
- 06f9be714fcfd1777eafb13a0f3781a6            11424 main/binary-amd64/Packages
- d2df85a464a714f9eff0942fd4f5bc6a             2704 main/binary-amd64/Packages.gz
+ 05bac3bced04e8859a6f48ffdf9c329a              174 Release
+ 8d1f833282be693e90f4bd617ad92bae            11944 main/binary-amd64/Packages
+ ffbf779288b8e7885fa2bd30ea56ad95             2823 main/binary-amd64/Packages.gz
 SHA1:
- 3de31f041dd4f0588c9e8bd5668ebd5bdd9ef49f              174 Release
- d2b2c7a0f3c059f32a5fc4182800ee2e6fdd22e2            11424 main/binary-amd64/Packages
- 4179eae3a68b46e7285a2e40278add830fdcce3c             2704 main/binary-amd64/Packages.gz
+ 1fe56278ed34de49e99e74726d5960e4ad42384e              174 Release
+ 2976c04dc4f06a6743ff124ce8e17a29832ef5b3            11944 main/binary-amd64/Packages
+ 060de17c3611f3908f83598eafc4346ab9e3bac5             2823 main/binary-amd64/Packages.gz
 SHA256:
- eaa5c522569001b9bfdac918152e240444f3bf6a240a7bfaab300cdf7afc966d              174 Release
- 4a4e27e23bb1952bcf3225610e898a0728360d3f6f1394b9112c46810bfbc112            11424 main/binary-amd64/Packages
- ff35e5fd3790a0c631cae27c1922847a1274013fbe024faf32b68703e7933950             2704 main/binary-amd64/Packages.gz
+ 157b82960659811bfc86214ef3665fae14dacfb68e7b4af343989f87ac80020c              174 Release
+ 2a59e637888f46a79c1d26f5e8e27d307618bac870946341a1fd32f3087180f2            11944 main/binary-amd64/Packages
+ 853ce32fa7154e9295dfa959918e18995764b1f94607f02a84366c5467a13979             2823 main/binary-amd64/Packages.gz
 SHA512:
- ed0daef5ce067ab67e4e6aa4232c1787d81cc97de63dfaa650b162b474ab5d67516c0dc9644d8b97f0b88bf9a32509c8cecf5542e5069b2802836402ba16a617              174 Release
- 7381af13e610528ea9cf94d6703bf8f0da83911bc734d07d6364253ed8e444ea2dfd63173024b4290c81b6e36bbdeeb7f77296df45d0b0ba3adfefff7d8146d2            11424 main/binary-amd64/Packages
- 38fc212af1b500ff5ca22024d740bdb884aa6267cdbd71ea93479a9ee32ded16ca8f5ab34903a6283de764f3524208ccd7c9fe753da4fa28c1c3c1c2120c5718             2704 main/binary-amd64/Packages.gz
+ 488110240a89f8a8b94a533beeceaea0dd5c40ef7a5f93a6beb4073ce21c8768ff39d3dafeed9e42c22aea026630ac1613fa01bc0899b1e96547b370b2dfc273              174 Release
+ e055e19588ee2b9dd45cbc6478f0e2bb2c0c3469ac8d49d3a17e6d5a4583c3eed39a9952d29a4cd060402d817856ac3802bceb05628bc93aa02a1831bad43929            11944 main/binary-amd64/Packages
+ d7b3a24fc7041c946445b397ae080a25a9bd35f93a1889e6008bdfd6af54e548525ef1fb80a38db54b86ee560373017ad2401278cc1a72c1e828bbd460486305             2823 main/binary-amd64/Packages.gz

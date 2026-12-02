@@ -59,6 +59,21 @@ Homepage: https://github.com/albinalm/Straumr
 Description: CLI tool for managing, saving, and sending HTTP requests across workspaces
 
 Package: straumr
+Version: 2026.12.2.50
+Architecture: amd64
+Maintainer: Albin Alm <albinalm@proton.me>
+Installed-Size: 22710
+Filename: pool/main/straumr_2026.12.2.50_amd64.deb
+Size: 10621348
+MD5sum: b1d029ea485edbcf851cbb662a199227
+SHA1: 34b9832b26534b74b42cdf036cb0323ee5bfad55
+SHA256: 077ad6fb1c015574067a818764d2eb54c6a1b9b6378bed98a19c813393af75fc
+Section: utils
+Priority: optional
+Homepage: https://github.com/albinalm/Straumr
+Description: CLI tool for managing, saving, and sending HTTP requests across workspaces
+
+Package: straumr
 Version: 2026.4.13.28
 Architecture: amd64
 Maintainer: Albin Alm <albinalm@proton.me>
