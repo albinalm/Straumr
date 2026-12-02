@@ -226,8 +226,15 @@ The request preview's **Variables & Secrets** pane uses `ResourceList` navigatio
 | `ResponseBody.Highlight` | `c` | `c` | `Alt+h` | `Alt+h` |
 | `ResponseBody.Copy` | `y` | `Alt+w` | `F5` | `Ctrl+c` |
 | `ResponseBody.Open` | `e` | `e` | `Shift+F4` | `Ctrl+e` |
+| `ResponseBody.Tree` | `t` | `t` | `Ctrl+t` | `Alt+t` |
+| `ResponseBody.CopyPath` | `Y` | `w` | `Ctrl+Insert` | `Alt+c` |
+| `ResponseBody.Query` | `/` | `Ctrl+s` | `Ctrl+s` | `Ctrl+f` |
+| `JsonTree.ExpandAll` | `Plus` | · | · | · |
+| `JsonTree.CollapseAll` | `-` | · | · | · |
 | `Headers.Copy` | `y` | `Alt+w` | `F5` | `Ctrl+c` |
 | `Headers.Expand` | `e` | `e` | `Alt+e` | `Alt+e` |
+
+In the v2 layout a JSON response body opens as a tree. It moves with the list keys, `Enter` or `Space` folds a node, and `JsonTree.ExpandAll` and `JsonTree.CollapseAll` open or close everything under the selected one. In the tree, `ResponseBody.Copy` copies the selected value and `ResponseBody.CopyPath` its path. `ResponseBody.Tree` switches between the tree and the text, and `ResponseBody.Query` uses each preset's filter key, so "filter what has focus" holds for the body too.
 
 A headers tab moves by header rather than by line, so `ResourceList.Next`, `Previous`, `First`, and `Last` drive it — the same keys that move any list. `Headers.Copy` copies the selected header's value, and `Headers.Expand` unfolds a value too long for one line.
 

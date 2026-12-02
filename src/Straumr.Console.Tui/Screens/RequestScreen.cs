@@ -29,6 +29,8 @@ public sealed class RequestScreen : ITuiScreen
     private readonly IStraumrAuthService _auths;
     private readonly State<int> _count = new(0);
     private readonly EntityWorkspaceCopyFlow _copyFlow;
+    private readonly ResponseCaptureFlow _captureFlow;
+    private readonly ResponseBodyReader? _reader;
     private readonly ExternalEditorService _editor;
     private readonly State<string> _emptyMessage = new("Loading requests…");
     private readonly IStraumrFileService _files;
@@ -96,6 +98,10 @@ public sealed class RequestScreen : ITuiScreen
         _sentHeaders = new HeadersView(Notify);
         _authView = new ScrollableContent(new ComputedVisual(BuildAuthentication));
         _referencesView = new ReferencesView(reference => ReferenceRequested?.Invoke(reference));
+        _captureFlow = new ResponseCaptureFlow(variables, requests, result => NotificationRequested?.Invoke(result));
+        _reader = StraumrStyleService.IsModern
+            ? new ResponseBodyReader(Notify, () => _settings.ResponseHighlightLimit, OpenReaderBody, BeginCapture)
+            : null;
         _requestPreview = StraumrStyleService.IsModern
             ? PreviewPane.InBorder(PreviewPanePageModel.Text("Body"),
                 PreviewPanePageModel.Custom("Headers", _requestHeaders.Root, () => _requestHeaders.FocusTarget),
@@ -106,7 +112,7 @@ public sealed class RequestScreen : ITuiScreen
                 PreviewPanePageModel.Custom("Headers", _requestHeaders.Root, () => _requestHeaders.FocusTarget),
                 PreviewPanePageModel.Text("Params"));
         _responsePreview = StraumrStyleService.IsModern
-            ? PreviewPane.InBorder(PreviewPanePageModel.Text("Body"),
+            ? PreviewPane.InBorder(PreviewPanePageModel.Text("Body") with { Wrap = _reader!.Attach, FocusTarget = () => _reader.FocusTarget },
                 PreviewPanePageModel.Custom("Headers", _responseHeaders.Root, () => _responseHeaders.FocusTarget),
                 PreviewPanePageModel.Custom("Sent", _sentHeaders.Root, () => _sentHeaders.FocusTarget),
                 PreviewPanePageModel.Text("Network"))
@@ -268,6 +274,11 @@ public sealed class RequestScreen : ITuiScreen
     public async Task UpdateAsync(CancellationToken cancellationToken)
     {
         await _copyFlow.UpdateAsync(cancellationToken);
+        if (await _captureFlow.UpdateAsync(cancellationToken))
+        {
+            await LoadAsync(cancellationToken);
+        }
+
         _presenter.Update();
         _editorView?.Update();
         if (_editorNotice is { } notice)
@@ -362,6 +373,7 @@ public sealed class RequestScreen : ITuiScreen
             _requestHeaders.SetMessage("Unavailable.");
             _requestPreview.SetPageText(ParamsPage, "Unavailable.");
             _responseBody.SetBody(null);
+            _reader?.SetResponse(null);
             _responseSummary.Value = "Unavailable";
             _responseStatus.Value = null;
             _responsePreview.SetPageText(BodyPage, "Repair the request before sending it.");
@@ -480,6 +492,7 @@ public sealed class RequestScreen : ITuiScreen
             },
             new PanelModel(_responsePreview.Root, ModernPanelHelpers.Title(_responsePreview.TabStrip!))
             {
+                BottomLeft = () => _responsePreview.SelectedPage == BodyPage ? _reader!.Status() : null,
                 BottomRight = () => SelectedItem is { } item && _presenter.IsSending(item.Id)
                     ? _presenter.Progress
                     : _responseStatus.Value is null ? unsent : sent,
@@ -568,6 +581,7 @@ public sealed class RequestScreen : ITuiScreen
         if (_workspace is null || !_responses.TryGetValue((_workspace.Id, id), out StraumrResponse? response))
         {
             _responseBody.SetBody(null);
+            _reader?.SetResponse(null);
             _responseSummary.Value = "Not sent";
             _responseStatus.Value = null;
             _responsePreview.SetPageText(BodyPage,
@@ -602,6 +616,7 @@ public sealed class RequestScreen : ITuiScreen
         _responseHeaders.SetHeaders(HeaderFormatting.Rows(response.ResponseHeaders));
         _sentHeaders.SetHeaders(HeaderFormatting.Sent(response.RequestHeaders, configured), HeaderFormatting.NotRecorded);
         _responseBody.SetBody(response.Content, HeaderFormatting.ContentType(response.ResponseHeaders));
+        _reader?.SetResponse(response);
         if (response.Exception is not null)
         {
             _responsePreview.SetPageText(BodyPage, response.Exception.Message);
@@ -1100,6 +1115,23 @@ public sealed class RequestScreen : ITuiScreen
         catch (Exception exception) when (IsRecoverable(exception))
         {
             NotificationRequested?.Invoke(TuiCommandResultModel.Failed($"delete failed: {exception.Message}"));
+        }
+    }
+
+    private void OpenReaderBody()
+    {
+        if (_workspace is { } workspace && SelectedItem is { } item &&
+            _responses.TryGetValue((workspace.Id, item.Id), out StraumrResponse? response) && response.Content is { } body)
+        {
+            ViewBodyExternally(body, ContentFormatHelpers.FileExtension(ContentLanguage.Json));
+        }
+    }
+
+    private void BeginCapture(ResponseQueryModel query)
+    {
+        if (_workspace is { } workspace && SelectedItem is { IsBroken: false } item)
+        {
+            _captureFlow.Begin(workspace, item.Id, query);
         }
     }
 

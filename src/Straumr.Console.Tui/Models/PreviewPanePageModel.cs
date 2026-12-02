@@ -6,6 +6,7 @@ internal sealed record PreviewPanePageModel(string Title)
 {
     public Visual? Content { get; init; }
     public Func<Visual>? FocusTarget { get; init; }
+    public Func<Visual, Visual>? Wrap { get; init; }
 
     public static PreviewPanePageModel Text(string title) => new(title);
 

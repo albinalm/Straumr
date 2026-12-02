@@ -799,6 +799,7 @@ public sealed class StraumrTuiApp
 
         app.AddGlobalCommand(BuildInterruptCommand());
         app.AddGlobalCommand(BuildSurfaceCommand(KeysPopup.CommandId, "Keys", () => ShowKeys(app)));
+        app.AddGlobalCommand(BuildSurfaceCommand($"{KeysPopup.CommandId}.Shifted", "Keys", () => ShowKeys(app), true));
         app.AddGlobalCommand(BuildSurfaceCommand(FinderDialog.CommandId, "Find", ShowFinder));
         app.AddGlobalCommand(BuildSurfaceCommand(SwitchWorkspaceCommandId, "Workspace", () => _switchRequested = true));
 
@@ -865,14 +866,14 @@ public sealed class StraumrTuiApp
             Execute = _ => OpenPrompt()
         };
 
-    private Command BuildSurfaceCommand(string id, string label, Action execute) =>
+    private Command BuildSurfaceCommand(string id, string label, Action execute, bool shifted = false) =>
         new()
         {
             Id = id,
             LabelMarkup = label,
             Gesture = TuiKeybindHelpers.Get(id),
             Importance = CommandImportance.Secondary,
-            Presentation = StraumrStyleService.IsModern ? CommandPresentation.CommandBar : CommandPresentation.None,
+            Presentation = StraumrStyleService.IsModern && !shifted ? CommandPresentation.CommandBar : CommandPresentation.None,
             CanExecute = _ => !_quickStart.Active && !_prompt.IsOpen && !IsModalOpen && !IsTyping,
             IsVisible = _ => !_quickStart.Active && !IsModalOpen && !IsTyping,
             ConsumesGestureWhenUnavailable = false,
