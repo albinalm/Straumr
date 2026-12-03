@@ -7,7 +7,7 @@ namespace Straumr.Console.Tui.Screens.Components.Chrome;
 
 internal sealed class PanelBox
 {
-    private static readonly Thickness ContentInset = new(1, 0, 1, 0);
+    private static readonly Thickness ContentInset = new(1, 1, 1, 0);
     private readonly PanelModel _model;
 
     public PanelBox(int? number, PanelModel model, Func<int>? total = null)

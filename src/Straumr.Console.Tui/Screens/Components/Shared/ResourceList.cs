@@ -20,6 +20,8 @@ public sealed partial class ResourceList : Visual, IScrollable
 
     private const int MarkerWidth = 2;
 
+    private const int TrailingSpace = 1;
+
     private const int CurrentMarkerWidth = 1;
 
     private const int MinimumTextWidth = 8;
@@ -146,6 +148,8 @@ public sealed partial class ResourceList : Visual, IScrollable
 
     protected override int ChildrenCount => _items.Count + (_emptyContent is null ? 0 : 1);
 
+    private static int TextTrail => PanelInset + TrailingSpace;
+
     private int ContentHeight =>
         _items.Count == 0
             ? 0
@@ -203,7 +207,7 @@ public sealed partial class ResourceList : Visual, IScrollable
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
     {
-        int textWidth = Math.Max(MinimumTextWidth, constraints.MaxWidth - _textInset - PanelInset);
+        int textWidth = Math.Max(MinimumTextWidth, constraints.MaxWidth - _textInset - TextTrail);
         var itemConstraints = new LayoutConstraints(textWidth, textWidth, _itemHeight, _itemHeight);
 
         foreach (Visual item in _items)
@@ -217,11 +221,11 @@ public sealed partial class ResourceList : Visual, IScrollable
         }
 
         var natural = new Size(
-            textWidth + _textInset + PanelInset,
+            textWidth + _textInset + TextTrail,
             Math.Max(1, ContentHeight));
 
         return SizeHints.Flex(
-            new Size(_textInset + MinimumTextWidth + PanelInset, 1),
+            new Size(_textInset + MinimumTextWidth + TextTrail, 1),
             natural,
             new Size(
                 LayoutConstraints.Unbounded.MaxWidth,
@@ -251,7 +255,7 @@ public sealed partial class ResourceList : Visual, IScrollable
 
         int textWidth = Math.Max(
             MinimumTextWidth,
-            finalRect.Width - _textInset - PanelInset);
+            finalRect.Width - _textInset - TextTrail);
 
         Scroll.SetViewport(finalRect.Width, finalRect.Height);
         Scroll.SetExtent(finalRect.Width, ContentHeight);

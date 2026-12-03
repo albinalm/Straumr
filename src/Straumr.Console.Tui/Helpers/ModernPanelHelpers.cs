@@ -14,7 +14,7 @@ internal static class ModernPanelHelpers
 
     private const int HalfShare = 3;
 
-    private const int FooterRows = 8;
+    private const int FooterRows = 9;
 
     public static Visual Title(string text) => new TextBlock(text).Style(StraumrStyleService.BrightText);
 
